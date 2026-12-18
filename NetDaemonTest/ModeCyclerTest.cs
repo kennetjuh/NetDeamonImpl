@@ -51,7 +51,7 @@ namespace NetDaemonTest
 
             // Act
             modeCycler.Cycle();
-            await Task.Delay(TimeSpan.FromMilliseconds(1));
+            await Task.Delay(TimeSpan.FromMilliseconds(50));
             modeCycler.Cycle();
 
             // Assert

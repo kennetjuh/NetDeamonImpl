@@ -110,7 +110,7 @@ public class Notify : INotify
     public void NotifyGsmKenDeurbel(string imagename)
     {
         var title = "De deurbel gaat!";        
-        var data = ConstructData(imagename, false, null, NotifyPriorityEnum.high, "Deurbel", NotifyTagEnum.Doorbell, [NotifyActionEnum.StopRinger, NotifyActionEnum.UriDeurbel]);
+        var data = ConstructData(imagename, false, null, NotifyPriorityEnum.high, "Deurbel", NotifyTagEnum.Doorbell, [NotifyActionEnum.AnswerCall, NotifyActionEnum.UriDeurbel]);
         Services.Notify.MobileAppA53(new() { Title = title, Message="", Data = data });
     }    
 }

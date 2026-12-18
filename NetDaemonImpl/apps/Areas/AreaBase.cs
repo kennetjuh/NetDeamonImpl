@@ -99,12 +99,12 @@ namespace NetDaemonImpl.apps.Areas
 
         public void SubscribeToDeconzButton(Button button)
         {
-            buttonEvents.Event
+            _disposables.Add(buttonEvents.Event
            .Where(x => x.Button == button)
            .Subscribe(x =>
            {
                ButtonPressed(x);
-           });
+           }));
         }
 
         public void SubscribeToMotionSensor(BinarySensorEntity motionSensor)
@@ -197,12 +197,19 @@ namespace NetDaemonImpl.apps.Areas
 
         public virtual void ButtonPressed(ButtonEvent buttonEvent) { }
 
+        public override void Dispose()
+        {
+            CTSAfter?.Cancel();
+            CTSRun?.Cancel();
+            base.Dispose();
+        }
+
         protected void SubscribeToHouseMotion()
         {
             SubscribeToMotionSensor(_entities.BinarySensor.MotionInkom);
             SubscribeToMotionSensor(_entities.BinarySensor.MotionKeuken);
             SubscribeToMotionSensor(_entities.BinarySensor.MotionEetkamer);
-            houseStateEvents.Event.Subscribe(x => ResetMotionState());
+            _disposables.Add(houseStateEvents.Event.Subscribe(x => ResetMotionState()));
         }
     }
 }

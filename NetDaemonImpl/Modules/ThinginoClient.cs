@@ -53,8 +53,7 @@ namespace NetDaemonImpl.Modules
                 }
                 catch
                 {
-                    SetLight(host, false);
-                }                
+                }
             });
         }
 
@@ -80,14 +79,27 @@ namespace NetDaemonImpl.Modules
             RunCommand(host, "[ -f /tmp/ring.opus ] || curl --output-dir /tmp --output ring.opus \"http://192.168.1.3:8123/local/ring.opus\"");
         }
 
+        private void EnsureRingAnsweredExists(string host)
+        {
+            RunCommand(host, "[ -f /tmp/ringanswered.opus ] || curl --output-dir /tmp --output ringanswered.opus \"http://192.168.1.3:8123/local/ringanswered.opus\"");
+        }
+
         private void PlayRingSound(string host)
         {
             RunCommand(host, "play /tmp/ring.opus");
         }
 
-        public void StopDeurbel(string host)
+        private void PlayRingAnsweredSound(string host)
+        {
+            RunCommand(host, "play /tmp/ringanswered.opus");
+        }
+
+        public async Task AnswerDeurbelAsync(string host)
         {
             _deurbelCts?.Cancel();
+            EnsureRingAnsweredExists(host);
+            PlayRingAnsweredSound(host);
+            await Task.Delay(2000);
             SetLight(host, false);
         }
 
@@ -158,6 +170,12 @@ namespace NetDaemonImpl.Modules
                 try { kvp.Value.Dispose(); } catch { /* best effort */ }
             }
             _connections.Clear();
+        }
+
+        public void StopAndReset(string host)
+        {
+            _deurbelCts?.Cancel();
+            SetLight(host, false);
         }
     }
 }

@@ -19,11 +19,8 @@ public class TestApp : MyNetDaemonBaseApp
         //thinginoClient.Deurbel("192.168.1.50");
         //Task.Run(async () =>
         //{
-            
-        //            await Task.Delay(5000);
-        //    thinginoClient.StopDeurbel("192.168.1.50");
-
-
+        //    await Task.Delay(5000);
+        //    await thinginoClient.AnswerDeurbelAsync("192.168.1.50");
         //});
         //thinginoClient.StopDeurbel("192.168.1.50");
 

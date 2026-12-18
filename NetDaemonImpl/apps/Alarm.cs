@@ -62,10 +62,10 @@ namespace NetDaemonImpl.apps
 
         private void AlarmPulse(int miliseconds = 500)
         {            
-            _entities.Select.SireneVolume.SelectOption("low");
-            _entities.Siren.Sirene.TurnOn();
+            _entities.Select.SireneVolume.SelectOption("LOW");
+            _entities.Select.SireneState.SelectOption("light_voice");            
             Task.Delay(miliseconds).Wait();
-            _entities.Siren.Sirene.TurnOff();
+            _entities.Select.SireneState.SelectOption("mute");
         }
 
         private void AlarmStart()
@@ -76,13 +76,13 @@ namespace NetDaemonImpl.apps
             }
             notify.NotifyHouse("Alarm geactiveerd!");
             notify.NotifyGsmAlarm();
-            _entities.Select.SireneVolume.SelectOption("high");
-            _entities.Siren.Sirene.TurnOn();
+            _entities.Select.SireneVolume.SelectOption("HIGH");
+            _entities.Select.SireneState.SelectOption("light_voice");
         }
 
         private void AlarmStop()
         {
-            _entities.Siren.Sirene.TurnOff();
+            _entities.Select.SireneState.SelectOption("mute");
         }
     }
 }

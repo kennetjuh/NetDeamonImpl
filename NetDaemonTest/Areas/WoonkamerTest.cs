@@ -36,11 +36,29 @@ public class WoonkamerTest : TestBase
     }
 
     [Fact]
+    public void Woonkamer_3dPrinterButton_Single_ControlsLight()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupMocks();
+        LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Single, It.Is<LightEntity>(l => l.EntityId == Entities.Light.Printhoek.EntityId), 150, 255)).Returns(true);
+
+        var app = Context.GetApp<Woonkamer>();
+
+        // Act
+        buttonSubject.OnNext(new ButtonEvent(Button._3dPrinter, ButtonEventType.Single, DateTime.MinValue));
+
+        // Assert
+        VerifyAllMocks();
+    }
+
+    [Fact]
     public void Woonkamer_WoonkamerButton_Single_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
         SetupMocks();
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Single, It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBank.EntityId), 1, 255)).Returns(true);
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Single, It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBureau.EntityId), 1, 255)).Returns(true);
 
@@ -59,6 +77,7 @@ public class WoonkamerTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupMocks();
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerNis.EntityId), 100)).Returns(true);
         HaMock.Setup(x => x.CallService("switch", "turn_on", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Switch.PlugWoonkamerKast.EntityId), null));
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBank.EntityId), 1)).Returns(true);
@@ -79,6 +98,7 @@ public class WoonkamerTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupMocks();
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerNis.EntityId), 100)).Returns(true);
         HaMock.Setup(x => x.CallService("switch", "turn_on", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Switch.PlugWoonkamerKast.EntityId), null));
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBank.EntityId), 0)).Returns(false);
@@ -99,6 +119,7 @@ public class WoonkamerTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupMocks();
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
         LightControlMock.Setup(x => x.ButtonDefault(ButtonEventType.Double, It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerNis.EntityId))).Returns(true);
 
         var app = Context.GetApp<Woonkamer>();
@@ -116,6 +137,7 @@ public class WoonkamerTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupMocks();
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
         LightControlMock.Setup(x => x.ButtonDefault(ButtonEventType.LongPress, It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerNis.EntityId))).Returns(true);
 
         var app = Context.GetApp<Woonkamer>();

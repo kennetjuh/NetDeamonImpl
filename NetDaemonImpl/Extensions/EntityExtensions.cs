@@ -1,9 +1,53 @@
-﻿using System.Text.Json.Serialization;
+﻿using NetDaemon.HassModel.Entities;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace NetDaemonImpl.Extensions
 {
     public static class EntityExtensions
     {
+        //public static void MyTurnOn(this ILightEntityCore target, long? transition = null, IReadOnlyCollection<int>? rgbColor = null, object? colorTempKelvin = null, long? brightnessPct = null, long? brightnessStepPct = null, object? effect = null, long? brightness = null, List<double>? xyColor = null, string? colorName = null)
+        //{
+        //    target.CallService("turn_on", new MyLightTurnOnParameters { Transition = transition, RgbColor = rgbColor, ColorTempKelvin = colorTempKelvin, BrightnessPct = brightnessPct, BrightnessStepPct = brightnessStepPct, Effect = effect, Brightness= brightness, XyColor = xyColor, ColorName = colorName });
+        //}
+        //public partial record MyLightTurnOnParameters : LightTurnOnParameters
+        //{
+        //    ///<summary> eg: [255, 100, 100, 50]</summary>
+        //    [JsonPropertyName("rgbw_color")]
+        //    public object? RgbwColor { get; init; }
+
+        //    ///<summary> eg: [255, 100, 100, 50, 70]</summary>
+        //    [JsonPropertyName("rgbww_color")]
+        //    public object? RgbwwColor { get; init; }
+
+        //    [JsonPropertyName("color_name")]
+        //    public object? ColorName { get; init; }
+
+        //    ///<summary> eg: [300, 70]</summary>
+        //    [JsonPropertyName("hs_color")]
+        //    public object? HsColor { get; init; }
+
+        //    ///<summary> eg: [0.52, 0.43]</summary>
+        //    [JsonPropertyName("xy_color")]
+        //    public object? XyColor { get; init; }
+
+        //    [JsonPropertyName("brightness")]
+        //    public long? Brightness { get; init; }
+
+        //    [JsonPropertyName("brightness_step")]
+        //    public long? BrightnessStep { get; init; }
+
+        //    [JsonPropertyName("white")]
+        //    public object? White { get; init; }
+
+        //    ///<summary> eg: relax</summary>
+        //    [JsonPropertyName("profile")]
+        //    public string? Profile { get; init; }
+
+        //    [JsonPropertyName("flash")]
+        //    public object? Flash { get; init; }
+        //}
+
         public static bool IsOn(this LightEntity x)
         {
             return x.State == "on";

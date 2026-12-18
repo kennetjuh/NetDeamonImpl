@@ -141,14 +141,14 @@ public class DiscoApp : MyNetDaemonBaseApp
 
     private static int GetNextIntervalMs() => Random.Shared.Next(MinIntervalMs, MaxIntervalMs + 1);
 
-    private sealed record LightSnapshot(bool IsOn, string colorMode, long? Brightness, long? ColorTempKelvin, List<int>? RgbColor, List<int>? XyColor)
+    private sealed record LightSnapshot(bool IsOn, string colorMode, long? Brightness, long? ColorTempKelvin, List<int>? RgbColor, List<double>? XyColor)
     {
         public static LightSnapshot Capture(LightEntity light)
         {
             var brightness = light.Attributes?.Brightness is { } b ? Convert.ToInt64(b) : (long?)null;
             var colorTempKelvin = light.Attributes?.ColorTempKelvin is { } ct ? Convert.ToInt64(ct) : (long?)null;
             var rgbColor = light.Attributes?.RgbColor?.Select(x => Convert.ToInt32(x)).ToList();
-            var xyColor = light.Attributes?.XyColor?.Select(x => Convert.ToInt32(x)).ToList();
+            var xyColor = light.Attributes?.XyColor?.Select(x => Convert.ToDouble(x)).ToList();
             var colorMode = light.Attributes?.ColorMode ?? "unknown";
 
             return new LightSnapshot(light.IsOn(), colorMode, brightness, colorTempKelvin, rgbColor, xyColor);

@@ -13,6 +13,7 @@ public class Woonkamer : AreaBase
     private readonly LightEntity bank;
     private readonly LightEntity bureau;
     private readonly LightEntity nis;
+    private readonly LightEntity printer;
     private readonly SwitchEntity kast;
     private const double minBrightness = 1;
     private const double maxBrightness = 255;
@@ -30,15 +31,17 @@ public class Woonkamer : AreaBase
         bureau = _entities.Light.WoonkamerBureau;
         nis = _entities.Light.WoonkamerNis;
         kast = _entities.Switch.PlugWoonkamerKast;
+        printer = _entities.Light.Printhoek;
         lightControl.AddMaxWhiteLight(bureau);
         lightControl.AddMaxWhiteLight(bank);
-        GordijnEntities = [_entities.Cover.WoonkamerGordijn1, _entities.Cover.WoonkamerGordijn2, _entities.Cover.WoonkamerGordijn3, _entities.Cover.WoonkamerGordijn4   ];
+        GordijnEntities = [_entities.Cover.WoonkamerGordijn1, _entities.Cover.WoonkamerGordijn2, _entities.Cover.WoonkamerGordijn3, _entities.Cover.WoonkamerGordijn4];
         LastCoverPositions = GetCoverPositions();
         timer1 = new Timer((x) => CheckCoverMovement(), null, 0, 1000);
 
         SubscribeToDeconzButton(Button.Gordijn);
         SubscribeToDeconzButton(Button.Bank);
         SubscribeToDeconzButton(Button.Woonkamer);
+        SubscribeToDeconzButton(Button._3dPrinter);
     }
 
     private void CheckCoverMovement()
@@ -74,7 +77,11 @@ public class Woonkamer : AreaBase
 
     public override void ButtonPressed(ButtonEvent buttonEvent)
     {
-        if (buttonEvent.Button == Button.Gordijn)
+        if (buttonEvent.Button == Button._3dPrinter)
+        {
+            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, printer, 150, 255);
+        }
+        else if (buttonEvent.Button == Button.Gordijn)
         {
             StopAfterTask();
             if (CoverMoving)
@@ -97,7 +104,7 @@ public class Woonkamer : AreaBase
                     break;
                 case ButtonEventType.down_close:
                     Move(25);
-                    break;                
+                    break;
                 default:
                     // because the release event is not stable we ignore it for now.
                     break;
@@ -134,15 +141,16 @@ public class Woonkamer : AreaBase
         }
         else if (buttonEvent.Button == Button.Bank)
         {
+            _entities.Light.Printhoek.TurnOff();
             switch (buttonEvent.Event)
             {
                 case ButtonEventType.Single:
-                        lightControl.SetLight(nis, 100);
-                        _entities.Switch.PlugWoonkamerKast.TurnOn();
+                    lightControl.SetLight(nis, 100);
+                    _entities.Switch.PlugWoonkamerKast.TurnOn();
                     if ((DateTime.Now - buttonEvent.previousEvent) > TimeSpan.FromSeconds(2))
                     {
                         lightControl.SetLight(bank, 0);
-                        lightControl.SetLight(bureau, 0); 
+                        lightControl.SetLight(bureau, 0);
                     }
                     else
                     {
@@ -160,6 +168,8 @@ public class Woonkamer : AreaBase
         }
         else
         {
+            _entities.Light.Printhoek.TurnOff();
+
             lightControl.ButtonDefaultLuxBased(buttonEvent.Event, bank, minBrightness, maxBrightness);
             lightControl.ButtonDefaultLuxBased(buttonEvent.Event, bureau, minBrightness, maxBrightness);
         }

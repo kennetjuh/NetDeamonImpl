@@ -136,6 +136,17 @@ public class TimerApp : MyNetDaemonBaseApp
             _entities.Switch.PlugGarage.TurnOff();
         });
 
+        _scheduler.ScheduleCron("0 10 * * *", () => // every day at 10:00
+        {
+            //_entities.Switch.PlugZwembad.TurnOn();
+
+        });
+
+        _scheduler.ScheduleCron("0 22 * * *", () => // every day at 22:00
+        {
+            //_entities.Switch.PlugZwembad.TurnOff();
+        });
+
         _scheduler.ScheduleCron("0 21 * * *", () => // every day at 21:00
         {
             //if (Helper.GetHouseState(_entities) == HouseStateEnum.Holiday)

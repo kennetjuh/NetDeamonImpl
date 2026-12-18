@@ -13,10 +13,10 @@ public class EntityExtensionsTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.Light.LightKip, "on");
+        haMock.TriggerStateChange(entities.Light.LightBadkamer1, "on");
 
         // Act & Assert
-        Assert.True(entities.Light.LightKip.IsOn());
+        Assert.True(entities.Light.LightBadkamer1.IsOn());
     }
 
     [Fact]
@@ -26,10 +26,10 @@ public class EntityExtensionsTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.Light.LightKip, "off");
+        haMock.TriggerStateChange(entities.Light.LightBadkamer1, "off");
 
         // Act & Assert
-        Assert.False(entities.Light.LightKip.IsOn());
+        Assert.False(entities.Light.LightBadkamer1.IsOn());
     }
 
     [Fact]
@@ -39,10 +39,10 @@ public class EntityExtensionsTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.Light.LightKip, "off");
+        haMock.TriggerStateChange(entities.Light.LightBadkamer1, "off");
 
         // Act & Assert
-        Assert.True(entities.Light.LightKip.IsOff());
+        Assert.True(entities.Light.LightBadkamer1.IsOff());
     }
 
     [Fact]
@@ -52,10 +52,10 @@ public class EntityExtensionsTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.Light.LightKip, "on");
+        haMock.TriggerStateChange(entities.Light.LightBadkamer1, "on");
 
         // Act & Assert
-        Assert.False(entities.Light.LightKip.IsOff());
+        Assert.False(entities.Light.LightBadkamer1.IsOff());
     }
 
     [Fact]

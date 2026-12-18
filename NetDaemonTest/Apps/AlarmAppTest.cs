@@ -14,18 +14,16 @@ public class AlarmAppTest : TestBase
         HaMock.Setup(x => x.CallService("select", "select_option",
             It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Select.SireneVolume.EntityId),
             It.IsAny<SelectSelectOptionParameters>()));
-        HaMock.Setup(x => x.CallService("siren", "turn_on",
-            It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Siren.Sirene.EntityId),
-            It.IsAny<SirenTurnOnParameters>()));
-        HaMock.Setup(x => x.CallService("siren", "turn_off",
-            It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Siren.Sirene.EntityId), null));
+        HaMock.Setup(x => x.CallService("select", "select_option",
+            It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Select.SireneState.EntityId),
+            It.IsAny<SelectSelectOptionParameters>()));
     }
 
     private void SetupAlarmStart()
     {
         NotifyMock.Setup(x => x.NotifyHouse("Alarm geactiveerd!"));
         NotifyMock.Setup(x => x.NotifyGsmAlarm());
-        // SelectOption("high") and TurnOn are already covered by SetupAlarmPulse
+        // SelectOption calls are already covered by SetupAlarmPulse
     }
 
     [Fact]
