@@ -6,5 +6,5 @@ public enum NotifyActionEnum
     Thermostat19,
     UriThermostat,
     UriDeurbel,
-    StopRinger,
+    AnswerCall,
 }

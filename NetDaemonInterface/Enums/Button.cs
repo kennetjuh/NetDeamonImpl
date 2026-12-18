@@ -30,6 +30,7 @@ namespace NetDaemonInterface.Enums
         HalBoven3,
         Garage,
         Kip,
+        _3dPrinter  
     }
 
     public static class ButtonIdExtensions
@@ -61,6 +62,7 @@ namespace NetDaemonInterface.Enums
                     { "74ff245e2723525a9b6f6a6dea0fe811", Button.HalBoven3 },
                     { "959b1338c5d0619bce3c0164e31184fd", Button.Garage },
                     { "becbdc29ed9e8e39d220feed7e215e7a", Button.Kip },
+                    { "55a90ba9f0d06b6c808db71ce022cd8a", Button._3dPrinter },
             };
 
         // Reverse map for ToRaw - keep in sync with _fromRaw

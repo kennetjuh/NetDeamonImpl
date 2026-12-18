@@ -107,8 +107,8 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Kelder>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Keuken>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Keuken>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.KippenHok>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.KippenHok>>>().Object);
+        //_serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.KippenHok>>());
+        //_serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.KippenHok>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Rommelkamer>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Rommelkamer>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.SlaapkamerCaitlyn>>());

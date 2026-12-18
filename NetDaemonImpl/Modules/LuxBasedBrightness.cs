@@ -6,13 +6,15 @@ namespace NetDaemonImpl.Modules
 {
     public class LuxBasedBrightness : ILuxBasedBrightness
     {
-        private readonly NumericSensorEntity luxSensor;
+        private readonly NumericSensorEntity luxSensor1;
+        private readonly NumericSensorEntity luxSensor2;
         private readonly IEntities Entities;
         public LuxBasedBrightness(IServiceProvider provider)
         {
             var haContext = DiHelper.GetHaContext(provider);
             Entities = new Entities(haContext);
-            luxSensor = Entities.Sensor.SensorLuxBuiten;
+            luxSensor1 = Entities.Sensor.SensorLux1;
+            luxSensor2 = Entities.Sensor.SensorLux2;
         }
 
         private readonly List<Tuple<double, double>> luxRanges =
@@ -27,9 +29,9 @@ namespace NetDaemonImpl.Modules
 
         public double GetBrightness(double minBrightness, double maxBrightness)
         {
-            if (luxSensor.State == null)
+            if (luxSensor1.State == null && luxSensor2.State == null)
             {
-                return maxBrightness;
+                return minBrightness;
             }
 
             var currentLux = GetLux();
@@ -55,11 +57,19 @@ namespace NetDaemonImpl.Modules
 
         public double GetLux()
         {
-            if (luxSensor.State == null)
+            if (luxSensor1.State == null && luxSensor2.State == null)
             {
-                return 1;
+                return 500;
             }
-            return luxSensor.State.Value;
+            else if (luxSensor1.State == null)
+            {
+                return luxSensor2.State.Value;
+            }
+            else if (luxSensor2.State == null)
+            {
+                return luxSensor1.State.Value;
+            }
+            return Math.Round((luxSensor1.State.Value + luxSensor2.State.Value) / 2, 1);
         }
 
         private int GetLuxRange(double lux)

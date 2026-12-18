@@ -30,7 +30,10 @@ namespace NetDaemonImpl.IObservable
                     .Where(x => x.Old?.Attributes?.Elevation != x.New?.Attributes?.Elevation)
                     .Subscribe(x => CheckDayNight());
 
-            entities.Sensor.SensorLuxBuiten.StateChanges()
+            entities.Sensor.SensorLux1.StateChanges()
+                .Subscribe(x => CheckDayNight());
+
+            entities.Sensor.SensorLux2.StateChanges()
                 .Subscribe(x => CheckDayNight());
 
             houseStateEvents.Event.Subscribe(x =>

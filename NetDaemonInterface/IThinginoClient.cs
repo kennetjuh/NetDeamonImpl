@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 
 namespace NetDaemonInterface
 {
@@ -9,6 +10,7 @@ namespace NetDaemonInterface
         void SetLight(string host, bool enabled);
         void Tell(string host, string message);        
         void Deurbel(string host);
-        void StopDeurbel(string host);
+        void StopAndReset(string host);
+        Task AnswerDeurbelAsync(string host);
     }
 }

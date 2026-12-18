@@ -32,7 +32,8 @@ public class NotifyApp : MyNetDaemonBaseApp
         houseNotificationImageCreator.AddConditionalImage(125, 70, 25, 25, Resource.Thermostat, null);
 
         houseNotificationImageCreator.AddConditionalImage(125, 30, 20, 20, Resource.Alarm, () => Helper.GetAlarmState(_entities) == AlarmEnum.Armed);
-        houseNotificationImageCreator.AddFormattedText(5, 15, 10, "Lux: {0}", () => $"{_entities.Sensor.SensorLuxBuiten.State:F0}");
+        houseNotificationImageCreator.AddFormattedText(5, 15, 10, "Lux1: {0}", () => $"{_entities.Sensor.SensorLux1.State:F0}");
+        houseNotificationImageCreator.AddFormattedText(5, 30, 10, "Lux2: {0}", () => $"{_entities.Sensor.SensorLux2.State:F0}");
 
         houseNotificationImageCreator.CreateImage();
         notify.NotifyHouseStateGsmKen("House State", "HA startup", houseNotificationImageCreator.GetImagePath(), NotifyPriorityEnum.high, thermostatActions);

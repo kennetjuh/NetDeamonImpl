@@ -116,7 +116,7 @@ namespace NetDaemonImpl.apps
                 }
             });
             thinginoClient.Connect(settings.Voordeur!);
-            thinginoClient.StopDeurbel(settings.Voordeur!);
+            thinginoClient.StopAndReset(settings.Voordeur!);
         }
     }
 }

@@ -23,7 +23,7 @@ namespace NetDaemonImpl.Modules.Notify
                 new NotifyAction(NotifyActionEnum.Thermostat15, "Set to 15", ()=>Entities.Climate.TadoSmartThermostatRu3248113920.SetTemperature(15)),
                 new NotifyAction(NotifyActionEnum.Thermostat19, "Set to 19", ()=>Entities.Climate.TadoSmartThermostatRu3248113920.SetTemperature(19)),
                 new NotifyAction(NotifyActionEnum.UriThermostat, "More", $"entityId:{Entities.Climate.TadoSmartThermostatRu3248113920.EntityId}"),
-                new NotifyAction(NotifyActionEnum.StopRinger, "Stop Ringer", ()=>thinginoClient.StopDeurbel(settings?.Voordeur!)),
+                new NotifyAction(NotifyActionEnum.AnswerCall, "Answer Call", async ()=>await thinginoClient.AnswerDeurbelAsync(settings?.Voordeur!)),
                 new NotifyAction(NotifyActionEnum.UriDeurbel, "Open Camera", $"https://frigate.kennetjuh.duckdns.org/#voordeur"),
             };
             Actions = actions.ToDictionary(x => x.Id, x => x);

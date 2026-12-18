@@ -32,6 +32,7 @@ public class HouseAppTest : TestBase
     {
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), 0)).Returns(false);
         HaMock.Setup(x => x.CallService("switch", "turn_off", It.IsAny<ServiceTarget>(), null));
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
     }
 
     private void SetupSetHouseState()
@@ -159,6 +160,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(false);
         HaMock.Setup(x => x.CallService("switch", "turn_on", It.IsAny<ServiceTarget>(), null));
         HaMock.Setup(x => x.CallService("switch", "turn_off", It.IsAny<ServiceTarget>(), null));
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.Light.Printhoek.EntityId), It.IsAny<object>()));
 
         // Act
         houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,

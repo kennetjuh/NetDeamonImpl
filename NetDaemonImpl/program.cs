@@ -13,12 +13,15 @@ using NetDaemonInterface.Observable;
 using System.Reflection;
 
 /*
- * dotnet tool update -g NetDaemon.HassModel.CodeGen
+ * Regenerate HomeAssistantGenerated.cs, from the root of the solution:
+ *   dotnet tool restore
+ *   dotnet nd-codegen
+ * The version of nd-codegen is in .config/dotnet-tools.json. Keep it equal to the NetDaemon packages.
  */
 
 try
 {
-    Console.WriteLine("Starting v4.54");
+    Console.WriteLine("Starting v4.69");
     await Host.CreateDefaultBuilder(args)
         .UseNetDaemonAppSettings()
         .UseNetDaemonDefaultLogging()

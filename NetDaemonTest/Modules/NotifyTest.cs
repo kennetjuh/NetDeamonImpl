@@ -177,7 +177,7 @@ namespace NetDaemonTest.Modules
             // Arrange 
             NotifyMobileAppA53Parameters parameters = new NotifyMobileAppA53Parameters();
             SetupMocks();
-            if (!action.ToString().StartsWith("Uri") && action != NotifyActionEnum.StopRinger)
+            if (!action.ToString().StartsWith("Uri") && action != NotifyActionEnum.AnswerCall)
             {
                 //just a general setup, each action except Uri's and StopRinger will call a service
                 haContextMock.Setup(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object?>()));

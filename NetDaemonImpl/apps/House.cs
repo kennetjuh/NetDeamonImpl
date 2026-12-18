@@ -26,16 +26,16 @@ namespace NetDaemonImpl.apps
             });
 
 
-            dayNightEvents.LastNightChangedEvent.Subscribe(x =>
+            _disposables.Add(dayNightEvents.LastNightChangedEvent.Subscribe(x =>
             {
                 lastDayTask?.Dispose();
                 lastDayTask = scheduler.RunDaily(Helper.StringToDateTime(_entities.InputDatetime.Daynightlastdaytrigger.State).TimeOfDay.Add(TimeSpan.FromHours(1)), () =>
                 {
                     // Halloween, kerst etc.
                 });
-            });
+            }));
 
-            dayNightEvents.LastDayChangedEvent.Subscribe(x =>
+            _disposables.Add(dayNightEvents.LastDayChangedEvent.Subscribe(x =>
             {
                 lastNightTask?.Dispose();
                 lastNightTask = scheduler.RunDaily(Helper.StringToDateTime(_entities.InputDatetime.Daynightlastnighttrigger.State).TimeOfDay.Subtract(TimeSpan.FromHours(1)), () =>
@@ -43,12 +43,12 @@ namespace NetDaemonImpl.apps
                     // Halloween, kerst etc.
                 });
 
-            });
+            }));
 
-            houseStateEvents.Event.Subscribe(HandleHouseState);
+            _disposables.Add(houseStateEvents.Event.Subscribe(HandleHouseState));
             //HandleHouseState(new HouseStateEvent(Helper.GetHouseState(_entities), new(Button.HouseVoordeur, ButtonEventType.Single, DateTime.MinValue)));
 
-            dayNightEvents.DayNightEvent.Subscribe(HandleDayNight);
+            _disposables.Add(dayNightEvents.DayNightEvent.Subscribe(HandleDayNight));
             HandleDayNight(new DayNightEvent(Helper.GetDayNightState(_entities)));
         }
 
@@ -119,7 +119,7 @@ namespace NetDaemonImpl.apps
             actions.AddOrUpdate(_entities.Switch.PlugWoonkamerKast.EntityId, () => _entities.Switch.PlugWoonkamerKast.TurnOn());
 
             //Kerst
-            actions.AddOrUpdate(_entities.Switch.PlugKerst1.EntityId, () => _entities.Switch.PlugKerst1.TurnOn());
+            actions.AddOrUpdate(_entities.Switch.Kerstboom.EntityId, () => _entities.Switch.Kerstboom.TurnOn());
             actions.AddOrUpdate(_entities.Switch.PlugKerst2.EntityId, () => _entities.Switch.PlugKerst2.TurnOn());
             actions.AddOrUpdate(_entities.Switch.PlugKerst3.EntityId, () => _entities.Switch.PlugKerst3.TurnOn());
 
@@ -170,8 +170,10 @@ namespace NetDaemonImpl.apps
             actionCollection.AddOrUpdate(_entities.Light.LightGarageRechts1.EntityId, () => lightControl.SetLight(_entities.Light.LightGarageRechts1, 0));
             actionCollection.AddOrUpdate(_entities.Light.LightGarageRechts2.EntityId, () => lightControl.SetLight(_entities.Light.LightGarageRechts2, 0));
 
+            actionCollection.AddOrUpdate(_entities.Light.Printhoek.EntityId, () => _entities.Light.Printhoek.TurnOff());
+
             //Kerst
-            actionCollection.AddOrUpdate(_entities.Switch.PlugKerst1.EntityId, () => _entities.Switch.PlugKerst1.TurnOff());
+            actionCollection.AddOrUpdate(_entities.Switch.Kerstboom.EntityId, () => _entities.Switch.Kerstboom.TurnOff());
             actionCollection.AddOrUpdate(_entities.Switch.PlugKerst2.EntityId, () => _entities.Switch.PlugKerst2.TurnOff());
             actionCollection.AddOrUpdate(_entities.Switch.PlugKerst3.EntityId, () => _entities.Switch.PlugKerst3.TurnOff());
 

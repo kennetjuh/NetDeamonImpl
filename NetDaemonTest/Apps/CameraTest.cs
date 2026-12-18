@@ -17,7 +17,7 @@ public class CameraTest : TestBase
     {
         base.ResetAllMocks();
         ThinginoClientMock.Setup(x => x.Connect(It.IsAny<string>()));
-        ThinginoClientMock.Setup(x => x.StopDeurbel(It.IsAny<string>()));
+        ThinginoClientMock.Setup(x => x.StopAndReset(It.IsAny<string>()));
     }
     [Fact]
     public void Camera_Constructor_NoEvents()
