@@ -4,6 +4,8 @@ using NetDaemonImpl.Modules.Notify;
 using NetDaemonInterface;
 using NetDaemonInterface.Models;
 using NetDaemonTest.Apps.Helpers;
+using System;
+using System.Linq;
 using Xunit;
 
 namespace NetDaemonTest.Modules;
@@ -11,7 +13,7 @@ namespace NetDaemonTest.Modules;
 public class NotifyActionsTest
 {
     [Fact]
-    public void NotifyActions_Constructor_CreatesSevenActions()
+    public void NotifyActions_Constructor_CreatesAnActionPerEnumValue()
     {
         // Arrange
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
@@ -25,7 +27,7 @@ public class NotifyActionsTest
         var actions = new NotifyActions(haMock.Object, notifyMock.Object, thinginoClientMock.Object, optionsMock.Object, Options.Create(new FrigateSettings { VoordeurUrl = "https://frigate.example.com" }));   
 
         // Assert
-        Assert.Equal(7, actions.Actions.Count);
+        Assert.Equal(Enum.GetValues<NotifyActionEnum>().Order(), actions.Actions.Keys.Order());
         Assert.Equal("https://frigate.example.com/", actions.Actions[NotifyActionEnum.UriFrigate].Uri);
         Assert.Equal("/dashboard-alarm/alarm", actions.Actions[NotifyActionEnum.UriAlarmDashboard].Uri);
         Assert.Null(actions.Actions[NotifyActionEnum.AlarmDisarm].Uri);
@@ -89,5 +91,14 @@ public class NotifyActionsTest
         // Assert
         Assert.True(actions.Actions.ContainsKey(NotifyActionEnum.UriDashboard));
         Assert.True(actions.Actions.ContainsKey(NotifyActionEnum.UriDeurbel));
+    }
+
+    [Fact]
+    public void NotifyActions_AnswerCall_HasText()
+    {
+        var actions = new NotifyActions(new HaContextMock(MockBehavior.Strict).Object, Mock.Of<INotify>(), Mock.Of<IThinginoClient>(),
+            Options.Create(new ThinginoSettings()), Options.Create(new FrigateSettings()));
+
+        Assert.Equal("Answer Call", actions.Actions[NotifyActionEnum.AnswerCall].Text);
     }
 }

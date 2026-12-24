@@ -145,7 +145,8 @@ namespace NetDaemonImpl.apps.Areas
             }
 
             //Only trigger on Motion when the Area is in idle
-            if (Helper.GetHouseState(_entities) == HouseStateEnum.Awake && Helper.GetDayNightState(_entities) == DayNightEnum.Night && mode == AreaModeEnum.Idle)
+            if (Helper.GetHouseState(_entities) == HouseStateEnum.Awake && Helper.GetDayNightState(_entities) == DayNightEnum.Night && mode == AreaModeEnum.Idle
+                && _settingsProvider.Get(Settings.Motion.Lights))
             {
                 mode = AreaModeEnum.Motion;
                 var brightness = _settingsProvider.Get(brightnessSetting);
@@ -168,14 +169,21 @@ namespace NetDaemonImpl.apps.Areas
             //Only create the after for motion cleared when the Area mode is Motion
             if (mode == AreaModeEnum.Motion)
             {
-                StartAfterTask(delayProvider.MotionClear, () =>
-                {
-                    mode = AreaModeEnum.Idle;
-                    foreach (var light in lightEntities)
-                    {
-                        lightControl.SetLight(light, 0);
-                    }
-                });
+                StartAfterTask(delayProvider.MotionClear, () => MotionLightsOff(lightEntities));
+            }
+        }
+
+        /// <summary>Turns the lights off now when motion turned them on; lights turned on with a button stay on.</summary>
+        protected void MotionLightsOff(List<LightEntity> lightEntities)
+        {
+            if (mode != AreaModeEnum.Motion)
+            {
+                return;
+            }
+            ResetMotionState();
+            foreach (var light in lightEntities)
+            {
+                lightControl.SetLight(light, 0);
             }
         }
 
@@ -188,12 +196,22 @@ namespace NetDaemonImpl.apps.Areas
             base.Dispose();
         }
 
-        protected void SubscribeToHouseMotion()
+        /// <summary>Motion in the house. The lights are the ones that go off when the motion lights are turned off.</summary>
+        protected void SubscribeToHouseMotion(List<LightEntity> lightEntities)
         {
+            SubscribeToSetting(Settings.Motion.Lights, on =>
+            {
+                if (!on)
+                {
+                    MotionLightsOff(lightEntities);
+                }
+            });
             SubscribeToMotionSensor(_entities.BinarySensor.MotionInkom);
             SubscribeToMotionSensor(_entities.BinarySensor.MotionKeuken);
             SubscribeToMotionSensor(_entities.BinarySensor.MotionEetkamer);
             SubscribeToShared(houseStateEvents.Event, _ => ResetMotionState());
+            // This press turns the lights off outside the area: without a reset the area could stay in manual mode
+            SubscribeToShared(buttonEvents.Event.Where(HouseApp.IsBankSinglePress), _ => ResetMotionState());
         }
     }
 }

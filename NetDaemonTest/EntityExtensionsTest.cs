@@ -121,4 +121,20 @@ public class EntityExtensionsTest
         // Act & Assert (state is null by default)
         Assert.False(entities.InputBoolean.BeddenAlarmKids.IsOn());
     }
+
+    [Fact]
+    public void SetDatetime_SendsOnlyTheGivenValues()
+    {
+        // Arrange
+        var haMock = new Moq.Mock<IHaContext>();
+        var target = new InputDatetimeEntity(haMock.Object, "input_datetime.test");
+
+        // Act
+        EntityExtensions.SetDatetime(target, date: "2026-01-02", time: "03:04:05", datetime: "2026-01-02 03:04:05", timestamp: 42);
+
+        // Assert
+        haMock.Verify(x => x.CallService("input_datetime", "set_datetime",
+            Moq.It.Is<NetDaemon.HassModel.Entities.ServiceTarget>(t => System.Linq.Enumerable.Single(t.EntityIds!) == "input_datetime.test"),
+            new MyInputDatetimeSetDatetimeParameters { Date = "2026-01-02", Time = "03:04:05", Datetime = "2026-01-02 03:04:05", Timestamp = 42 }), Moq.Times.Once);
+    }
 }

@@ -153,6 +153,25 @@ public class AreaBaseMotionTest : TestBase
         VerifyKeuken(0, Times.Never());
     }
 
+    [Theory]
+    [InlineData(ButtonEventType.Single, 1)]
+    [InlineData(ButtonEventType.Double, 0)]
+    public void BankButton_AfterManualMode_OnlySinglePressMakesMotionWorkAgain(ButtonEventType press, int calls)
+    {
+        // Arrange - light switched on with the button, the area stays in manual mode
+        var app = CreateKeuken(TimeSpan.FromMinutes(1));
+        PressButton();
+        HaMock.TriggerStateChange(Entities.Light.LightKeuken.EntityId, new() { State = "on" });
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(5).Ticks);
+
+        // Act
+        buttonSubject.OnNext(new ButtonEvent(ButtonAreas.Woonkamer.Bank, press, DateTime.MinValue));
+        Motion("on");
+
+        // Assert
+        VerifyKeuken(20, Times.Exactly(calls));
+    }
+
     [Fact]
     public void ButtonPressed_DuringMotionMode_LightStaysOn()
     {
@@ -189,5 +208,147 @@ public class AreaBaseMotionTest : TestBase
         Motion("off");
         Motion("on");
         VerifyKeuken(20, Times.Once());
+    }
+
+    [Fact]
+    public void HouseStateChange_WhileOffDelayRuns_LightStaysOn()
+    {
+        // Arrange
+        var app = CreateKeuken(TimeSpan.FromMinutes(1));
+        Motion("on");
+        Motion("off");
+
+        // Act - the house state decides about the lights now
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue)));
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+
+        // Assert
+        VerifyKeuken(0, Times.Never());
+    }
+
+    [Fact]
+    public void MotionAgain_WhileOffDelayRuns_LightStaysOnDuringMotion()
+    {
+        // Arrange
+        var app = CreateKeuken(TimeSpan.FromMinutes(1));
+        Motion("on");
+        Motion("off");
+
+        // Act
+        Motion("on");
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+
+        // Assert - only after the motion has cleared again
+        VerifyKeuken(0, Times.Never());
+        Motion("off");
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
+        VerifyKeuken(0, Times.Once());
+    }
+
+    [Fact]
+    public void ButtonPressed_OneLightStillOn_MotionDoesNotTakeOver()
+    {
+        // Arrange
+        var app = CreateKeuken(TimeSpan.FromMinutes(1));
+        HaMock.TriggerStateChange(Entities.Light.LightKeuken.EntityId, new() { State = "on" });
+        HaMock.TriggerStateChange(Entities.Light.LightKeukenEiland.EntityId, new() { State = "off" });
+        PressButton();
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(5).Ticks);
+
+        // Act
+        Motion("on");
+
+        // Assert
+        VerifyKeuken(20, Times.Never());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Motion_BrightnessZeroOrOne_NormalLight(double brightness)
+    {
+        // Arrange - only between 0 and 1 the light is dimmed further with a colour
+        var app = CreateKeuken(TimeSpan.FromMinutes(1));
+        SettingsProviderMock.Setup(x => x.Get(Settings.Motion.BrightnessKeuken)).Returns(brightness);
+
+        // Act
+        Motion("on");
+
+        // Assert
+        VerifyKeuken(brightness, Times.Once());
+        LightControlMock.Verify(x => x.SetLightRgb(It.IsAny<LightEntity>(), It.IsAny<double>(), It.IsAny<System.Collections.Generic.List<int>>()), Times.Never);
+    }
+
+    [Fact]
+    public void Motion_EverySensorOfTheHouse_TurnsLightsOn()
+    {
+        foreach (var sensor in new[] { Entities.BinarySensor.MotionInkom, Entities.BinarySensor.MotionKeuken, Entities.BinarySensor.MotionEetkamer })
+        {
+            // Arrange
+            using var app = CreateKeuken(TimeSpan.FromMinutes(1));
+
+            // Act
+            HaMock.TriggerStateChange(sensor, "off");
+            HaMock.TriggerStateChange(sensor, "on");
+
+            // Assert
+            VerifyKeuken(20, Times.AtLeastOnce());
+        }
+    }
+
+    [Fact]
+    public void Dispose_ButtonsNoLongerHandled()
+    {
+        // Arrange
+        var app = CreateKeuken(TimeSpan.FromMinutes(1));
+
+        // Act
+        app.Dispose();
+        PressButton();
+
+        // Assert
+        LightControlMock.Verify(x => x.ButtonDefault(It.IsAny<ButtonEventType>(), It.IsAny<LightEntity>()), Times.Never);
+    }
+
+    [Fact]
+    public void MotionLightsOff_NoLightsOnMotion_OnAgainWorks()
+    {
+        CreateKeuken(TimeSpan.FromMinutes(1));
+        SetToggle(Settings.Motion.Lights, false);
+
+        Motion("on");
+        Motion("off");
+        VerifyKeuken(20, Times.Never());
+
+        SetToggle(Settings.Motion.Lights, true);
+        Motion("on");
+        VerifyKeuken(20, Times.Once());
+    }
+
+    [Fact]
+    public void MotionLightsTurnedOff_LightOnByMotion_OffAtOnce_Once()
+    {
+        CreateKeuken(TimeSpan.FromMinutes(1));
+        Motion("on");
+        Motion("off");
+
+        SetToggle(Settings.Motion.Lights, false);
+        VerifyKeuken(0, Times.Once());
+
+        // The off delay that was running does not turn it off again
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+        VerifyKeuken(0, Times.Once());
+    }
+
+    [Fact]
+    public void MotionLightsTurnedOff_LightOnByButton_StaysOn()
+    {
+        CreateKeuken(TimeSpan.FromMinutes(1));
+        PressButton();
+        HaMock.TriggerStateChange(Entities.Light.LightKeuken.EntityId, new() { State = "on" });
+
+        SetToggle(Settings.Motion.Lights, false);
+
+        VerifyKeuken(0, Times.Never());
     }
 }

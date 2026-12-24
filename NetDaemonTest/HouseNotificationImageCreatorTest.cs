@@ -171,5 +171,193 @@ namespace NetDaemonTest
             Assert.Equal(HouseNotificationImageCreator.Width, bitmap.Width);
             File.Delete(file);
         }
+
+        private const float PictureMargin = 44;
+        private const float BaselineFactor = 0.36f;
+
+        private static float Measure(string text, float size)
+        {
+            using var typeface = SKTypeface.FromFile("../../../../NetDaemonImpl/Resources/arial.ttf");
+            using var font = new SKFont(typeface, size);
+            return font.MeasureText(text);
+        }
+
+        private static void AssertClose(float expected, float actual) => Assert.Equal(expected, actual, 0.01f);
+
+        [Fact]
+        public void Status_IconAndLabelInsideTheChip()
+        {
+            // Arrange
+            var sut = Create();
+            sut.Status(Icon, "Awake", () => true);
+
+            // Act
+            var items = sut.Layout();
+
+            // Assert - padding 20, icon 42, gap 12, label, padding 20; icon and label on the middle line
+            var (chip, icon, label) = (items[0], items[1], items[2]);
+            Assert.Equal([ImageItemKind.Chip, ImageItemKind.Icon, ImageItemKind.Text], items.Take(3).Select(i => i.Kind));
+            AssertClose(chip.Rect.Left + 20, icon.Rect.Left);
+            AssertClose(chip.Rect.MidY, icon.Rect.MidY);
+            AssertClose(icon.Rect.Right + 12, label.Rect.Left);
+            AssertClose(chip.Rect.MidY + label.TextSize * BaselineFactor, label.Rect.Top);
+            AssertClose(label.Rect.Left + Measure("Awake", label.TextSize) + 20, chip.Rect.Right);
+        }
+
+        [Fact]
+        public void Status_ManyLabelLengths_NeverOverTheRightMargin()
+        {
+            for (var length = 1; length <= 30; length++)
+            {
+                var sut = Create();
+                for (var i = 0; i < 12; i++)
+                {
+                    sut.Status(Icon, new string('x', length), () => true);
+                }
+
+                var last = sut.Layout().Last(i => i.Kind == ImageItemKind.Chip);
+
+                Assert.True(last.Rect.Right <= HouseNotificationImageCreator.Width - PictureMargin, $"{length} characters: {last.Rect.Right}");
+            }
+        }
+
+        [Fact]
+        public void Clock_IconLeftOfTheTimeOnTheSameLine()
+        {
+            var items = Create().Layout();
+
+            var (icon, time) = (items[0], items[1]);
+            AssertClose(HouseNotificationImageCreator.Width - PictureMargin, time.Rect.Left);
+            AssertClose(time.Rect.Left - Measure(time.Text!, time.TextSize) - 8, icon.Rect.Right);
+            AssertClose(time.Rect.Top - time.TextSize * BaselineFactor, icon.Rect.MidY);
+        }
+
+        [Theory]
+        [InlineData(ImageSide.Left, false)]
+        [InlineData(ImageSide.Left, true)]
+        [InlineData(ImageSide.Right, false)]
+        [InlineData(ImageSide.Right, true)]
+        public void Value_ColumnFitsTheWidestValueAndNote(ImageSide side, bool withNote)
+        {
+            // Arrange - the widest value is not in the first row
+            var sut = Create();
+            sut.Value(side, Icon, () => "5°", () => withNote ? "Kids week" : "");
+            sut.Value(side, Icon, () => "-12.5°");
+
+            // Act
+            var items = sut.Layout();
+
+            // Assert
+            var icon = items.First(i => i.Kind == ImageItemKind.Icon);
+            var texts = items.Where(i => i.Kind == ImageItemKind.Text).ToList();
+            var value = texts[0];
+            AssertClose(icon.Rect.Right + 16 + Measure("-12.5°", value.TextSize), value.Rect.Left);
+            AssertClose(icon.Rect.MidY + value.TextSize * BaselineFactor, value.Rect.Top);
+            var right = value.Rect.Left;
+            if (withNote)
+            {
+                AssertClose(value.Rect.Left + 24, texts[1].Rect.Left);
+                right = texts[1].Rect.Left + Measure("Kids week", value.TextSize);
+            }
+            if (side == ImageSide.Left)
+            {
+                AssertClose(PictureMargin, icon.Rect.Left);
+            }
+            else
+            {
+                AssertClose(HouseNotificationImageCreator.Width - PictureMargin - 20, right);
+            }
+        }
+
+        /// <summary>First and last column with something bright in this part of the picture.</summary>
+        private static (int First, int Last) BrightColumns(SKBitmap bitmap, int left, int top, int right, int bottom)
+        {
+            var columns = Enumerable.Range(left, right - left)
+                .Where(x => Enumerable.Range(top, bottom - top).Any(y => bitmap.GetPixel(x, y).Green > 80)).ToList();
+            Assert.NotEmpty(columns);
+            return (columns[0], columns[^1]);
+        }
+
+        [Fact]
+        public void Render_BackgroundGradientFromTopLeftToBottomRight()
+        {
+            using var bitmap = SKBitmap.Decode(Create().Render());
+
+            var top = bitmap.GetPixel(0, 0);
+            var bottom = bitmap.GetPixel(HouseNotificationImageCreator.Width - 1, HouseNotificationImageCreator.Height - 1);
+            Assert.InRange(top.Blue, 0x31, 0x34);
+            Assert.InRange(bottom.Blue, 0x16, 0x18);
+            Assert.Equal(255, top.Alpha);
+        }
+
+        [Fact]
+        public void Render_TextsAtTheirPlaceInTheRegularFont()
+        {
+            // Arrange
+            var sut = Create();
+            sut.Footer(() => new string('l', 40)); // much wider in bold
+            var items = sut.Layout();
+            var footer = items.First(i => i.Text?.StartsWith('l') == true);
+            var time = items.Last();
+
+            // Act
+            using var bitmap = SKBitmap.Decode(sut.Render());
+
+            // Assert - the footer runs from the left margin to the right, the time ends at the right margin
+            var top = (int)footer.Rect.Top - 22;
+            var bottom = (int)footer.Rect.Top;
+            var (footerFirst, footerLast) = BrightColumns(bitmap, 0, top, 600, bottom);
+            Assert.InRange(footerFirst, 44, 50);
+            Assert.InRange(footerLast, 44 + Measure(footer.Text!, footer.TextSize) - 6, 44 + Measure(footer.Text!, footer.TextSize));
+            var timeWidth = Measure(time.Text!, time.TextSize);
+            var (timeFirst, timeLast) = BrightColumns(bitmap, (int)(980 - timeWidth - 4), top, HouseNotificationImageCreator.Width, bottom);
+            Assert.InRange(timeFirst, 980 - timeWidth - 1, 980 - timeWidth + 6);
+            Assert.InRange(timeLast, 970, 980);
+        }
+
+        [Fact]
+        public void Render_IconDrawnInItsPlace()
+        {
+            // Arrange
+            var sut = Create();
+            sut.Value(ImageSide.Left, Icon, () => "", live: true);
+            var icon = sut.Layout()[0].Rect;
+
+            // Act
+            using var bitmap = SKBitmap.Decode(sut.Render());
+
+            // Assert
+            var (first, last) = BrightColumns(bitmap, 0, (int)icon.Top, 200, (int)icon.Bottom);
+            Assert.True(first >= icon.Left && last <= icon.Right && last - first > 20, $"{first}-{last}");
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Render_ChipColourAndRoundedCorners(bool highlight)
+        {
+            // Arrange
+            var sut = Create();
+            sut.Status(Icon, "Long label for a wide chip", () => true, highlight);
+            var chip = sut.Layout()[0].Rect;
+
+            // Act
+            using var bitmap = SKBitmap.Decode(sut.Render());
+            SKColor At(int x, int y) => bitmap.GetPixel((int)chip.Left + x, (int)chip.Top + y);
+
+            // Assert - red only when highlighted
+            var background = bitmap.GetPixel(10, 10);
+            var inside = At(60, 5);
+            Assert.Equal(highlight, inside.Red > inside.Blue + 40);
+            Assert.True(inside.Red > background.Red + 10, $"{inside} on {background}");
+
+            // Corner radius about 20: these are inside the chip, the corner itself is not
+            Assert.InRange(At(2, 16).Red, inside.Red - 3, inside.Red + 3);
+            Assert.InRange(At(16, 2).Red, inside.Red - 3, inside.Red + 3);
+            Assert.InRange(At(3, 3).Red, background.Red - 3, background.Red + 3);
+            // Smooth edge: some pixels between the chip and the background
+            var corner = Enumerable.Range(0, 20).SelectMany(x => Enumerable.Range(0, 20).Select(y => At(x, y).Red)).ToList();
+            Assert.Contains(corner, red => red > background.Red + 4 && red < inside.Red - 4);
+        }
     }
 }

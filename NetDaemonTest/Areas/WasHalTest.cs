@@ -82,4 +82,24 @@ public class WasHalTest : TestBase
         // Assert
         VerifyAllMocks();
     }
+
+    [Fact]
+    public void WasHal_MotionLightsTurnedOff_LightOffAtOnce()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupMocks();
+        SettingsProviderMock.Setup(x => x.Get(Settings.Motion.BrightnessWashal)).Returns(20);
+        LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.Washal.EntityId), It.IsAny<double?>())).Returns(true);
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, "Awake");
+        HaMock.TriggerStateChange(Entities.InputSelect.DayNight, "Night");
+        Context.GetApp<WasHal>();
+        HaMock.TriggerStateChange(Entities.BinarySensor.MotionInkom, "on");
+
+        // Act
+        SetToggle(Settings.Motion.Lights, false);
+
+        // Assert
+        LightControlMock.Verify(x => x.SetLight(It.IsAny<LightEntity>(), 0), Times.Once);
+    }
 }

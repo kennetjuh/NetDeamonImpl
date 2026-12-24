@@ -20,7 +20,7 @@ public class Inkom : AreaBase
         light = _entities.Light.Inkom;
         lightControl.AddMaxWhiteLight(light);
 
-        SubscribeToHouseMotion();
+        SubscribeToHouseMotion([light]);
         SubscribeToButtons(ButtonAreas.Inkom);
     }
 

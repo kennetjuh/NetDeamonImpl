@@ -227,4 +227,54 @@ public class FrigateClientTest : IDisposable
         await sut.MarkReviewedWithLoginAsync("review-1");
         await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SaveLatestImageAsync("deurbel.png"));
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task SaveLatestImage_NoFileName_NoRequest(string fileName)
+    {
+        // Act
+        await CreateClient(Settings()).SaveLatestImageAsync(fileName);
+
+        // Assert
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task GetLatestImage_NoLocalUrl_ErrorNamesTheMissingSetting()
+    {
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateClient(Settings(local: null)).GetLatestImageAsync("inkom"));
+
+        Assert.Contains("Local BaseUrl", error.Message);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task MarkReviewedWithLogin_NoId_NoLogin(string? id)
+    {
+        // Act
+        await CreateClient(Settings()).MarkReviewedWithLoginAsync(id);
+
+        // Assert
+        Assert.Empty(insecureHandler.Requests);
+    }
+
+    [Fact]
+    public async Task MarkReviewedWithLogin_TwoCookies_BothSent()
+    {
+        // Arrange
+        insecureHandler.Responses["https://login:8971/api/login"] = () =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK);
+            response.Headers.Add("Set-Cookie", ["frigate_token=abc; Path=/", "session=1; Path=/"]);
+            return response;
+        };
+
+        // Act
+        await CreateClient(Settings()).MarkReviewedWithLoginAsync("review-1");
+
+        // Assert
+        Assert.Equal("frigate_token=abc; session=1", insecureHandler.Requests[1].Request.Headers.GetValues("Cookie").Single());
+    }
 }

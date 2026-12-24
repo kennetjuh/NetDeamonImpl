@@ -28,7 +28,9 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
-		<PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+		<!-- Stryker only gets correct results through Microsoft Testing Platform, dotnet test needs the mtp-off package -->
+		<PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" Condition="'$(MutationTesting)' != 'true'" />
+		<PackageReference Include="xunit.v3" Version="4.0.4" Condition="'$(MutationTesting)' == 'true'" />
 	</ItemGroup>
 
 	<ItemGroup>

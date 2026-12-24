@@ -209,4 +209,36 @@ public class ButtonEventsTest
         // Assert - the first press of a button has no previous one, also when another button was pressed
         Assert.Equal([DateTime.MinValue, DateTime.MinValue, firstPress], received.ConvertAll(x => x.previousEvent));
     }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{ \"device_id\": \"5a6c7fad830336920fe922bf816f2256\" }")]
+    [InlineData("{ \"command\": \"single\" }")]
+    public void ZhaEvent_IncompleteData_WarnsWithoutError(string data)
+    {
+        // Arrange
+        ButtonEvent? received = null;
+        _buttonEvents.Event.Subscribe(e => received = e);
+
+        // Act
+        _haMock.TriggerEvent(new Event { EventType = "zha_event", DataElement = JsonSerializer.Deserialize<JsonElement>(data) });
+
+        // Assert
+        Assert.Null(received);
+        VerifyWarnings(Times.Once());
+        VerifyNoErrors();
+    }
+
+    [Fact]
+    public void ZhaEvent_ButtonPressFromUnknownDevice_NoError()
+    {
+        // Act
+        _haMock.TriggerEvent(new Event { EventType = "zha_event", DataElement = JsonSerializer.SerializeToElement(new { command = "single", device_id = "unknown_device" }) });
+
+        // Assert
+        VerifyNoErrors();
+    }
+
+    private void VerifyNoErrors() => _logger.Verify(x => x.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(),
+        It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
 }

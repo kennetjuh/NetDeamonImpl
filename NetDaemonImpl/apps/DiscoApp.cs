@@ -12,7 +12,7 @@ public class DiscoApp : MyNetDaemonBaseApp
     private const int MaxIntervalMs = 5000;
 
     private readonly CompositeDisposable _colourTimers = new();
-    private readonly Dictionary<string, LightSnapshot> _snapshots = [];
+    private readonly List<(LightEntity Light, LightSnapshot Snapshot)> _snapshots = [];
     private readonly List<LightEntity> _lights;
 
     private volatile bool _running;
@@ -58,7 +58,7 @@ public class DiscoApp : MyNetDaemonBaseApp
 
         foreach (var light in _lights)
         {
-            _snapshots[light.EntityId] = LightSnapshot.Capture(light);
+            _snapshots.Add((light, LightSnapshot.Capture(light)));
 
             _colourTimers.Add(_scheduler.Schedule(NextInterval(), next =>
             {
@@ -119,9 +119,8 @@ public class DiscoApp : MyNetDaemonBaseApp
 
         _colourTimers.Clear();
 
-        foreach (var light in _lights)
+        foreach (var (light, snapshot) in _snapshots)
         {
-            if (!_snapshots.TryGetValue(light.EntityId, out var snapshot)) continue;
             snapshot.Restore(light);
         }
 

@@ -7,7 +7,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
-using YamlDotNet.Serialization;
 
 namespace NetDaemonImpl.apps
 {
@@ -91,7 +90,10 @@ namespace NetDaemonImpl.apps
                         logger.LogError(ex, "Error saving the latest doorbell image, notifying without image");
                         image = string.Empty;
                     }
-                    notify.NotifyGsmKenDeurbel(image);
+                    if (_settingsProvider.Get(Settings.Notifications.Doorbell))
+                    {
+                        notify.NotifyGsmKenDeurbel(image);
+                    }
                 });
 
             var frigate = triggerManager.RegisterTrigger<FrigateTriggerMessage>(
@@ -105,7 +107,7 @@ namespace NetDaemonImpl.apps
             frigate.Subscribe(async x =>
             {
                 // only mark as reviewed when house is awake.
-                if (Helper.GetHouseState(_entities) != HouseStateEnum.Awake)
+                if (Helper.GetHouseState(_entities) != HouseStateEnum.Awake || !_settingsProvider.Get(Settings.Camera.AutoReview))
                 {
                     return;
                 }

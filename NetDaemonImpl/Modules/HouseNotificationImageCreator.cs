@@ -11,7 +11,7 @@ namespace NetDaemonImpl.Modules
     /// <summary>What is drawn where. Layout() makes the list, Draw paints it.</summary>
     public enum ImageItemKind { Chip, Icon, Text }
 
-    public sealed record ImageItem(ImageItemKind Kind, SKRect Rect, string? Text = null, byte[]? Icon = null, float TextSize = 0, bool Bold = false, byte Alpha = 255, bool Highlight = false, bool AlignRight = false);
+    public sealed record ImageItem(ImageItemKind Kind, SKRect Rect, string? Text = null, byte[]? Icon = null, float TextSize = 0, byte Alpha = 255, bool Highlight = false, bool AlignRight = false);
 
     /// <inheritdoc cref="IHouseNotificationImageCreator"/>
     public class HouseNotificationImageCreator : IHouseNotificationImageCreator
@@ -35,7 +35,6 @@ namespace NetDaemonImpl.Modules
         private readonly string path;
         private readonly IScheduler scheduler;
         private readonly SKTypeface regular = SKTypeface.FromStream(new MemoryStream(Resource.arial));
-        private readonly SKTypeface bold = SKTypeface.FromStream(new MemoryStream(Resource.arialbd));
 
         private readonly List<(byte[] Icon, string Label, Func<bool> Condition, bool Highlight)> statuses = [];
         private readonly List<Func<string?>> footers = [];
@@ -170,7 +169,7 @@ namespace NetDaemonImpl.Modules
                     break;
                 case ImageItemKind.Text:
                     paint.Color = SKColors.White.WithAlpha(item.Alpha);
-                    using (var font = new SKFont(item.Bold ? bold : regular, item.TextSize))
+                    using (var font = new SKFont(regular, item.TextSize))
                     {
                         canvas.DrawText(item.Text, item.Rect.Left, item.Rect.Top, item.AlignRight ? SKTextAlign.Right : SKTextAlign.Left, font, paint);
                     }

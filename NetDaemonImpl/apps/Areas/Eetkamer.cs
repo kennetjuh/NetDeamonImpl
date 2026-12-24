@@ -19,7 +19,14 @@ public class Eetkamer : AreaBase
         light = _entities.Light.Eetkamer;
         lightControl.AddMaxWhiteLight(light);
 
-        SubscribeToHouseMotion();
+        SubscribeToHouseMotion([light]);
+        SubscribeToSetting(Settings.Christmas.Mode, on =>
+        {
+            if (on)
+            {
+                MotionLightsOff([light]);
+            }
+        });
         SubscribeToButtons(ButtonAreas.Eetkamer);
     }
 
@@ -33,13 +40,15 @@ public class Eetkamer : AreaBase
 
     public override void MotionCleared(string entityId)
     {
-        // Disabled because of kerst
-        //DefaultMotionCleared([light]);
+        DefaultMotionCleared([light]);
     }
 
     public override void MotionDetected(string entityId)
     {
-        // Disabled because of kerst
-        //DefaultMotionDetected([light], Settings.Motion.BrightnessEetkamer);
+        // No motion light during Christmas
+        if (!_settingsProvider.Get(Settings.Christmas.Mode))
+        {
+            DefaultMotionDetected([light], Settings.Motion.BrightnessEetkamer);
+        }
     }
 }

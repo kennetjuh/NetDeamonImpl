@@ -1,4 +1,5 @@
-﻿using NetDaemonInterface;
+﻿using NetDaemon.HassModel.Entities;
+using NetDaemonInterface;
 using NetDaemonInterface.Buttons;
 using NetDaemonInterface.Enums;
 using NetDaemonInterface.Observable;
@@ -12,24 +13,40 @@ namespace NetDaemonImpl.apps
         public const double EilandAwakeBrightness = 50;
 
         private readonly ILightControl lightControl;
+        private readonly SwitchEntity[] christmasPlugs;
 
         public HouseApp(IHaContext haContext, IScheduler scheduler, ILogger<HouseApp> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IDayNightEvents dayNightEvents, IHouseStateEvents houseStateEvents)
             : base(haContext, scheduler, logger, settingsProvider)
         {
             this.lightControl = lightControl;
+            christmasPlugs = [_entities.Switch.Kerstboom, _entities.Switch.PlugKerst2, _entities.Switch.PlugKerst3];
 
             _haContext.RegisterServiceCallBack<ChangeHouseStateData>("ChangeHouseState", (x) =>
             {
                 if (Enum.TryParse<HouseStateEnum>(x.state, out var state))
                 {
-                    HandleHouseState(new HouseStateEvent(state, new(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
+                    var button = new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue);
+                    if (state == HouseStateEnum.Holiday)
+                    {
+                        // Leaving for a longer time: also arm the alarm and set the heating to away.
+                        // Published, so AlarmApp and AwayHeatingApp get it too; this app handles it like a button.
+                        houseStateEvents.Publish(new HouseStateEvent(state, button, ArmAlarm: true));
+                    }
+                    else
+                    {
+                        HandleHouseState(new HouseStateEvent(state, button));
+                    }
                 }
             });
 
 
             SubscribeToShared(houseStateEvents.Event, HandleHouseState);
             //HandleHouseState(new HouseStateEvent(Helper.GetHouseState(_entities), new(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
+
+            SubscribeToSetting(Settings.Christmas.Mode, ChristmasChanged);
+
+            SubscribeToShared(deconzButtonEvents.Event.Where(IsBankSinglePress), _ => RestOff());
 
             SubscribeToShared(dayNightEvents.DayNightEvent, HandleDayNight);
             HandleDayNight(new DayNightEvent(Helper.GetDayNightState(_entities)));
@@ -74,6 +91,26 @@ namespace NetDaemonImpl.apps
             }
         }
 
+        /// <summary>On: like Awake, only while the house is awake. Off: one last time off, after that the plugs are left alone.</summary>
+        private void ChristmasChanged(bool on)
+        {
+            if (on && Helper.GetHouseState(_entities) != HouseStateEnum.Awake)
+            {
+                return;
+            }
+            foreach (var plug in christmasPlugs)
+            {
+                if (on)
+                {
+                    plug.TurnOn();
+                }
+                else
+                {
+                    plug.TurnOff();
+                }
+            }
+        }
+
         private void Night()
         {
             lightControl.SetLight(_entities.Light.WandlampVoordeur, 1);
@@ -101,10 +138,13 @@ namespace NetDaemonImpl.apps
 
             actions.AddOrUpdate(_entities.Switch.PlugWoonkamerKast.EntityId, () => _entities.Switch.PlugWoonkamerKast.TurnOn());
 
-            //Kerst
-            actions.AddOrUpdate(_entities.Switch.Kerstboom.EntityId, () => _entities.Switch.Kerstboom.TurnOn());
-            actions.AddOrUpdate(_entities.Switch.PlugKerst2.EntityId, () => _entities.Switch.PlugKerst2.TurnOn());
-            actions.AddOrUpdate(_entities.Switch.PlugKerst3.EntityId, () => _entities.Switch.PlugKerst3.TurnOn());
+            if (_settingsProvider.Get(Settings.Christmas.Mode))
+            {
+                foreach (var plug in christmasPlugs)
+                {
+                    actions.AddOrUpdate(plug.EntityId, () => plug.TurnOn());
+                }
+            }
 
             actions.ExecuteActions();
         }
@@ -155,12 +195,44 @@ namespace NetDaemonImpl.apps
 
             actionCollection.AddOrUpdate(_entities.Light.Printhoek.EntityId, () => _entities.Light.Printhoek.TurnOff());
 
-            //Kerst
-            actionCollection.AddOrUpdate(_entities.Switch.Kerstboom.EntityId, () => _entities.Switch.Kerstboom.TurnOff());
-            actionCollection.AddOrUpdate(_entities.Switch.PlugKerst2.EntityId, () => _entities.Switch.PlugKerst2.TurnOff());
-            actionCollection.AddOrUpdate(_entities.Switch.PlugKerst3.EntityId, () => _entities.Switch.PlugKerst3.TurnOff());
+            if (_settingsProvider.Get(Settings.Christmas.Mode))
+            {
+                foreach (var plug in christmasPlugs)
+                {
+                    actionCollection.AddOrUpdate(plug.EntityId, () => plug.TurnOff());
+                }
+            }
 
             return actionCollection;
+        }
+
+        /// <summary>A single press on the Bank button: the Woonkamer app sets its own lights, the rest of the house goes off.</summary>
+        internal static bool IsBankSinglePress(ButtonEvent x) => x.Button == ButtonAreas.Woonkamer.Bank && x.Event == ButtonEventType.Single;
+
+        /// <summary>
+        /// Everything off that Awake turns off, and the Eiland light on like in Awake. The house state does not change.
+        /// The christmas plugs stay as they are, like in Awake.
+        /// </summary>
+        private void RestOff()
+        {
+            _logger.LogInformation("Bank button: rest of the lights off");
+            var actions = AwayAction();
+
+            actions.AddOrUpdate(_entities.Light.LightKeukenEiland.EntityId, () => lightControl.SetLight(_entities.Light.LightKeukenEiland, EilandAwakeBrightness));
+
+            // Set by the Woonkamer app
+            actions.Delete(_entities.Light.WoonkamerNis.EntityId);
+            actions.Delete(_entities.Light.WoonkamerBank.EntityId);
+            actions.Delete(_entities.Light.WoonkamerBureau.EntityId);
+            actions.Delete(_entities.Light.Printhoek.EntityId);
+            actions.Delete(_entities.Switch.PlugWoonkamerKast.EntityId);
+
+            foreach (var plug in christmasPlugs)
+            {
+                actions.Delete(plug.EntityId);
+            }
+
+            actions.ExecuteActions();
         }
 
         public void Sleeping(ButtonEvent buttonEvent)
@@ -173,6 +245,12 @@ namespace NetDaemonImpl.apps
             actions.AddOrUpdate(_entities.Light.SlaapkamerKen.EntityId, () => lightControl.SetLight(_entities.Light.SlaapkamerKen, 1));
 
             actions.ExecuteActions();
+
+            // Turned off for one evening, for example for a film
+            if (!_settingsProvider.Get(Settings.Motion.Lights))
+            {
+                _services.InputBoolean.TurnOn(ServiceTarget.FromEntity(Settings.Motion.Lights.EntityId));
+            }
         }
 
         public void Holiday(ButtonEvent buttonEvent)

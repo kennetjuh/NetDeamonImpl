@@ -70,4 +70,13 @@ public class HouseFactsTest
     [InlineData("unavailable")]
     public void ScheduleTime_Unknown_Null(string? state) =>
         Assert.Null(HouseFacts.ScheduleTime(state, DateTimeOffset.Now));
+
+    [Fact]
+    public void HomelabUpdates_OffIsNotCounted()
+    {
+        Set("update.homelab_updates_crafty", "off");
+        Set("update.homelab_updates_frigate", "off");
+
+        Assert.Equal(0, HouseFacts.HomelabUpdates(ha.Object));
+    }
 }

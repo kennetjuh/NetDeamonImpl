@@ -61,6 +61,27 @@ namespace NetDaemonTest.Modules
             VerifyAllMocks();
         }
 
+        [Fact]
+        public void NotifyGsmKenChoices_OwnTextsInGivenOrder()
+        {
+            // Arrange
+            SetupMocks();
+            RecordNotifyData? data = null;
+            haContextMock.Setup(x => x.CallService("notify", "mobile_app_a53", null, It.IsAny<NotifyMobileAppA53Parameters>()))
+                .Callback<string, string, ServiceTarget?, object?>((_, _, _, p) => data = (RecordNotifyData)((NotifyMobileAppA53Parameters)p!).Data!);
+            var optionsMock = new Mock<IOptions<ThinginoSettings>>();
+            optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+
+            // Act
+            sut.NotifyGsmKenChoices("Heating", "Question", NotifyTagEnum.Heating,
+                [(NotifyActionEnum.HeatingKidsWeek, "Back to Kids week"), (NotifyActionEnum.Heating17, "17°")]);
+
+            // Assert
+            Assert.Equal("Heating", data!.tag);
+            Assert.Equal([("HeatingKidsWeek", "Back to Kids week"), ("Heating17", "17°")], data.actions!.Select(x => (x.action!, x.title!)));
+        }
+
         [Theory]
         [InlineData("message")]
         public void NotifyGsmKenTTS_Notify_VerifyMocks(string message)
@@ -393,6 +414,95 @@ namespace NetDaemonTest.Modules
                     Assert.Null(data.actions);
                 }
             }
+        }
+
+        private NotifyMobileAppA53Parameters SingleNotification() =>
+            (NotifyMobileAppA53Parameters)Assert.Single(ServiceCalls()).Arguments[3]!;
+
+        [Fact]
+        public void NotifyHouse_BothSpeakersAtFullVolumeBeforeSpeaking()
+        {
+            // Arrange
+            var sut = CreateNotify();
+
+            // Act
+            sut.NotifyHouse("message");
+
+            // Assert
+            var calls = ServiceCalls();
+            Assert.Equal(["volume_set", "volume_set", "google_translate_say", "google_translate_say"], calls.Select(c => (string)c.Arguments[1]!));
+            Assert.Equal([entities.MediaPlayer.Keuken.EntityId, entities.MediaPlayer.Woonkamer.EntityId],
+                calls.Take(2).Select(c => ((ServiceTarget)c.Arguments[2]!).EntityIds!.Single()));
+            Assert.All(calls.Take(2), c => Assert.Equal(1, ((MediaPlayerVolumeSetParameters)c.Arguments[3]!).VolumeLevel));
+        }
+
+        public static TheoryData<string, Action<Notify>> SilentNotifications() => new()
+        {
+            { "NotifyGsm", x => x.NotifyGsm("title", "message", NotifyPriorityEnum.high) },
+            { "NotifyGsmKen", x => x.NotifyGsmKen("title", "message", NotifyPriorityEnum.high) },
+            { "NotifyHouseStateGsmKen", x => x.NotifyHouseStateGsmKen("title", "message", "image", NotifyPriorityEnum.high) },
+            { "Clear", x => x.Clear(NotifyTagEnum.Alarm) },
+            { "NotifyAlarm", x => x.NotifyAlarm("title", "message", null) },
+            { "NotifyGsmKenDeurbel", x => x.NotifyGsmKenDeurbel("") },
+        };
+
+        [Theory]
+        [MemberData(nameof(SilentNotifications), DisableDiscoveryEnumeration = true)]
+        public void Notifications_AreNotSpoken(string name, Action<Notify> send)
+        {
+            // Arrange
+            var sut = CreateNotify();
+
+            // Act
+            send(sut);
+
+            // Assert - one notification, without the spoken alarm stream
+            Assert.True(((RecordNotifyData)SingleNotification().Data!).media_stream is null, name);
+        }
+
+        [Theory]
+        [InlineData(NotifyPriorityEnum.high, "default")]
+        [InlineData(NotifyPriorityEnum.low, "silent")]
+        public void NotifyGsm_ChannelFollowsPriority(NotifyPriorityEnum priority, string channel)
+        {
+            // Arrange
+            var sut = CreateNotify();
+
+            // Act
+            sut.NotifyGsm("title", "message", priority);
+
+            // Assert
+            var notification = SingleNotification();
+            Assert.Equal("title", notification.Title);
+            Assert.Equal("message", notification.Message);
+            Assert.Equal(channel, ((RecordNotifyData)notification.Data!).channel);
+        }
+
+        [Fact]
+        public void NotifyGsmKenDeurbel_OwnChannelAndNoText()
+        {
+            // Arrange
+            var sut = CreateNotify();
+
+            // Act
+            sut.NotifyGsmKenDeurbel("");
+
+            // Assert
+            Assert.Equal("", SingleNotification().Message);
+            Assert.Equal("Deurbel", ((RecordNotifyData)SingleNotification().Data!).channel);
+        }
+
+        [Fact]
+        public void NotifyGsmAlarm_MessageHasText()
+        {
+            // Arrange
+            var sut = CreateNotify();
+
+            // Act
+            sut.NotifyGsmAlarm();
+
+            // Assert
+            Assert.Equal("Alarm triggered", ((NotifyMobileAppA53Parameters)ServiceCalls()[0].Arguments[3]!).Message);
         }
     }
 }

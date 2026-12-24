@@ -1,0 +1,14 @@
+{
+  "stryker-config": {
+    "project": "NetDaemonImpl.csproj",
+    "test-runner": "mtp",
+    "mutate": [
+      "**/*.cs",
+      "!**/program.cs",
+      "!**/Resource.Designer.cs",
+      "!**/TestApp.cs"
+    ],
+    "ignore-methods": [ "Log*", "ConfigureAwait" ],
+    "reporters": [ "html", "json", "markdown" ]
+  }
+}

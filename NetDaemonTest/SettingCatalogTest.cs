@@ -8,6 +8,7 @@ public class SettingCatalogTest
 {
     public static class TestSettings
     {
+        [SettingsIcon("mdi:lamp")]
         public static class NightBrightness
         {
             public static readonly NumberSetting Hal = new("Night brightness Hal", 1, 255, Default: 1);
@@ -32,6 +33,16 @@ public class SettingCatalogTest
 
         Assert.Equal(["Night brightness", "Kids"], sections.Select(s => s.Title));
         Assert.Equal([TestSettings.NightBrightness.Hal, TestSettings.NightBrightness.Keuken], sections[0].Settings);
+        Assert.Equal(["mdi:lamp", SettingSection.DefaultIcon], sections.Select(s => s.Icon));
+    }
+
+    [Fact]
+    public void Sections_EachButtonHasItsOwnIcon()
+    {
+        var icons = SettingCatalog.Sections.Where(s => s.Settings.Count > Generate.SettingsSync.MaxSettingsOnStartPage).Select(s => s.Icon).ToList();
+
+        Assert.DoesNotContain(SettingSection.DefaultIcon, icons);
+        Assert.Equal(icons.Distinct(), icons);
     }
 
     [Fact]

@@ -333,4 +333,45 @@ public class DayNightEventsTest
         // Assert
         Assert.Null(received);
     }
+
+    [Fact]
+    public void Start_ConditionsAlreadyMet_SwitchesAtOnce()
+    {
+        // Arrange - NetDaemon starts after sunset, Home Assistant still says Day
+        SetSunState(elevation: -1.0, rising: false);
+        SetDayNight("Day");
+        _luxMock.Setup(x => x.GetLux()).Returns(10);
+
+        // Act
+        _ = new DayNightEvents(_haMock.Object, Mock.Of<ILogger<DayNightEvents>>(), _luxMock.Object,
+            Mock.Of<IHouseStateEvents>(x => x.Event == _houseStateSubject), new NetDaemonImpl.Modules.SettingsProvider(_haMock.Object));
+
+        // Assert
+        VerifyStored("select_option", _entities.InputSelect.DayNight, d => d is InputSelectSelectOptionParameters { Option: "Night" });
+    }
+
+    [Theory]
+    [InlineData("Day", true)]
+    [InlineData("Day", false)]
+    [InlineData("Night", true)]
+    [InlineData("Night", false)]
+    public void ExactlyAtTheThreshold_NoTransition(string current, bool elevationAtThreshold)
+    {
+        // Arrange - one value exactly at its setting, the other well past it
+        var day = current == "Day";
+        var elevation = day ? Settings.DayNight.NightElevation.Default : Settings.DayNight.DayElevation.Default;
+        var lux = day ? Settings.DayNight.NightLux.Default : Settings.DayNight.DayLux.Default;
+        var past = day ? -1 : 1;
+        DayNightEvent? received = null;
+        _dayNightEvents.DayNightEvent.Subscribe(e => received = e);
+        SetDayNight(current);
+        SetSunState(elevationAtThreshold ? elevation : elevation + past, rising: !day);
+        _luxMock.Setup(x => x.GetLux()).Returns(elevationAtThreshold ? lux + past : lux);
+
+        // Act
+        _houseStateSubject.OnNext(DummyHouseStateEvent);
+
+        // Assert
+        Assert.Null(received);
+    }
 }

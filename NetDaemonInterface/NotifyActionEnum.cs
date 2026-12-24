@@ -9,4 +9,10 @@ public enum NotifyActionEnum
     AlarmDisarm,
     UriAlarmDashboard,
     UriFrigate,
+    HeatingAway,
+    Heating17,
+    Heating18,
+    HeatingVakantie,
+    HeatingKidsWeek,
+    HeatingKantoorWeek,
 }

@@ -7,6 +7,11 @@ public interface INotify
 {
     void Clear(NotifyTagEnum tag);
     void NotifyGsm(string title, string message, NotifyPriorityEnum priority, NotifyTagEnum? tag = null, List<NotifyActionEnum>? actions = null);
+    /// <summary>
+    /// A question with its own button texts, shown in the given order. The app handles the buttons through <see cref="ActionPressed"/>.
+    /// A new call with the same tag replaces it on the phone.
+    /// </summary>
+    void NotifyGsmKenChoices(string title, string message, NotifyTagEnum tag, IReadOnlyList<(NotifyActionEnum Action, string Text)> choices);
     void NotifyGsmAlarm();
     void NotifyGsmKen(string title, string message, NotifyPriorityEnum priority, NotifyTagEnum? tag = null, List<NotifyActionEnum>? actions = null);
     void NotifyHouseStateGsmKen(string title, string message, string imagePath, NotifyPriorityEnum priority, List<NotifyActionEnum>? actions = null);

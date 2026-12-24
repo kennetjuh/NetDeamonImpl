@@ -10,4 +10,5 @@ public enum NotifyTagEnum
     HouseStateChanged,
     Doorbell,
     Alarm,
+    Heating,
 }

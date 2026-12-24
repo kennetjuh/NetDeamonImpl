@@ -275,4 +275,53 @@ public class WoonkamerTest : TestBase
         VerifyStopped(Times.Never());
         VerifyMovedOnlyTo(25);
     }
+
+    [Theory]
+    [InlineData(new[] { 25, 25, 25, 25 }, new[] { 30, 20, 25, 25 }, 20)] // average unchanged: counts as closing
+    [InlineData(new[] { 25, 25, 25, 25 }, new[] { 25, 50, 45, 45 }, 50)] // one has not started yet, the average opens
+    [InlineData(new[] { 20, 90, 90, 90 }, new[] { 20, 60, 60, 60 }, 20)] // one was already down, the average closes
+    public void Woonkamer_GordijnButton_CurtainsNotInStep_DirectionFromAverage(int[] before, int[] during, int expected)
+    {
+        // Arrange
+        CreateWoonkamerWithCurtains(before);
+        SetPositions(during);
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+
+        // Act
+        PressGordijn(ButtonEventType.down_close);
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(2).Ticks);
+
+        // Assert
+        VerifyMovedOnlyTo(expected);
+    }
+
+    [Fact]
+    public void Woonkamer_GordijnButton_UpWithOnlyOneAt90_MovesAllTo90()
+    {
+        // Arrange
+        CreateWoonkamerWithCurtains(90, 100, 100, 100);
+
+        // Act
+        PressGordijn(ButtonEventType.up_open);
+
+        // Assert
+        VerifyMovedOnlyTo(90);
+    }
+
+    [Fact]
+    public void Woonkamer_BankButton_SecondPressAfterExactly2Seconds_LightsOn()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupMocks();
+        HaMock.Setup(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(true);
+        var app = Context.GetApp<Woonkamer>();
+
+        // Act
+        buttonSubject.OnNext(new ButtonEvent(ButtonAreas.Woonkamer.Bank, ButtonEventType.Single, Scheduler.Now.UtcDateTime.AddSeconds(-2)));
+
+        // Assert
+        LightControlMock.Verify(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBank.EntityId), 1), Times.Once);
+    }
 }

@@ -1,4 +1,3 @@
-using NetDaemon.Extensions.Scheduler;
 using NetDaemonInterface;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -99,37 +98,6 @@ public class TimerApp : MyNetDaemonBaseApp
         //            _entities.Timer.Sleeptimerkids.Start((x.New!.State! * 60).ToString());
         //        }
         //    });
-
-
-        _scheduler.ScheduleCron("0 22 */2 * *", () => // every 2 days at 22:00
-        {
-            _entities.Switch.PlugGarage.TurnOn();
-        });
-
-        _scheduler.ScheduleCron("0 23 */2 * *", () => // every 2 days at 23:00
-        {
-            _entities.Switch.PlugGarage.TurnOff();
-        });
-
-        _scheduler.ScheduleCron("0 10 * * *", () => // every day at 10:00
-        {
-            //_entities.Switch.PlugZwembad.TurnOn();
-
-        });
-
-        _scheduler.ScheduleCron("0 22 * * *", () => // every day at 22:00
-        {
-            //_entities.Switch.PlugZwembad.TurnOff();
-        });
-
-        _scheduler.ScheduleCron("0 21 * * *", () => // every day at 21:00
-        {
-            //if (Helper.GetHouseState(_entities) == HouseStateEnum.Holiday)
-            //{
-            //    _entities.Vacuum.DreameP20294b09RobotCleaner.SetFanSpeed("Strong");
-            //    _entities.Vacuum.DreameP20294b09RobotCleaner.Start();
-            //}
-        });
     }
 
     private record TimerFinishedDataElement

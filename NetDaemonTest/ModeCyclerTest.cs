@@ -82,5 +82,24 @@ namespace NetDaemonTest
             // Assert
             Assert.Equal(2, ModesTest.Count(x => x == 1));
         }
+
+        [Theory]
+        [InlineData(9, new[] { 1, 2 })]
+        [InlineData(10, new[] { 1, 2 })]  // exactly the timeout still goes on
+        [InlineData(11, new[] { 1, 1 })]
+        public void ModeCycler_3Actions_StartsAtFirst_AndAgainOnlyAfterTimeout(int milliseconds, int[] expected)
+        {
+            // Arrange
+            var modes = new List<int>();
+            var modeCycler = new ModeCycler(scheduler, TimeSpan.FromMilliseconds(10), () => modes.Add(1), () => modes.Add(2), () => modes.Add(3));
+
+            // Act
+            modeCycler.Cycle();
+            scheduler.AdvanceBy(TimeSpan.FromMilliseconds(milliseconds).Ticks);
+            modeCycler.Cycle();
+
+            // Assert
+            Assert.Equal(expected, modes);
+        }
     }
 }

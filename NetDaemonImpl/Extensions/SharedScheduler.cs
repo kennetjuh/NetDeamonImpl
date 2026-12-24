@@ -9,6 +9,12 @@ public static class SharedScheduler
 {
     public const string Key = "shared";
 
+    /// <summary>
+    /// For camera commands over SSH, which block for seconds. They get their own threads: Home Assistant has one
+    /// processor core, so blocking the thread pool also delays all other apps, for example lights on motion.
+    /// </summary>
+    public const string CameraKey = "camera";
+
     public static IScheduler Create(IScheduler inner, ILogger logger)
     {
         return inner.Catch<Exception>(ex =>

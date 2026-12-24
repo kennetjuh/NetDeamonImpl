@@ -14,6 +14,9 @@ public abstract record Setting(string Name, string? EntityIdOverride)
 {
     public abstract string Domain { get; }
 
+    /// <summary>A shorter name for the settings dashboard, for when the full name does not fit on a phone.</summary>
+    public string? DashboardName { get; init; }
+
     /// <summary>The helper's entity id: the domain plus the name as Home Assistant makes it, unless overridden.</summary>
     public string EntityId => EntityIdOverride ?? $"{Domain}.{Slugify(Name)}";
 
@@ -64,8 +67,18 @@ public sealed record SelectSetting(string Name, IReadOnlyList<string> Options, s
     public override string Domain => "input_select";
 }
 
+/// <summary>The icon of a section on the settings dashboard, for example "mdi:bell".</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class SettingsIconAttribute(string icon) : Attribute
+{
+    public string Icon { get; } = icon;
+}
+
 /// <summary>A group of settings: one nested class in Settings, one section on the settings dashboard.</summary>
-public sealed record SettingSection(string Title, IReadOnlyList<Setting> Settings);
+public sealed record SettingSection(string Title, IReadOnlyList<Setting> Settings, string Icon = SettingSection.DefaultIcon)
+{
+    public const string DefaultIcon = "mdi:cog";
+}
 
 public static class SettingCatalog
 {
@@ -79,7 +92,8 @@ public static class SettingCatalog
                 type.GetFields(BindingFlags.Public | BindingFlags.Static)
                     .Where(f => typeof(Setting).IsAssignableFrom(f.FieldType))
                     .Select(f => (Setting)f.GetValue(null)!)
-                    .ToList()))
+                    .ToList(),
+                type.GetCustomAttribute<SettingsIconAttribute>()?.Icon ?? SettingSection.DefaultIcon))
             .Where(section => section.Settings.Count > 0)
             .ToList();
 

@@ -79,4 +79,18 @@ public class NotifyHandlerAppTest : TestBase
         // Assert
         NotifyMock.Verify(x => x.HandleNotificationEvent(It.IsAny<NotifyActionEnum>()), Times.Never);
     }
+
+    [Fact]
+    public void NotificationAction_NullData_Ignored()
+    {
+        // Arrange
+        ResetAllMocks();
+        var app = Context.GetApp<NotifyHandlerApp>();
+
+        // Act - must not throw
+        SendNotificationAction(null!);
+
+        // Assert
+        NotifyMock.Verify(x => x.HandleNotificationEvent(It.IsAny<NotifyActionEnum>()), Times.Never);
+    }
 }

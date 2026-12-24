@@ -44,4 +44,20 @@ public class SchedulerExtensionsTest
         // Assert
         Assert.True(executed);
     }
+
+    [Fact]
+    public void RunDaily_TimeIsNow_RunsToday()
+    {
+        // Arrange
+        var scheduler = new TestScheduler();
+        var runs = 0;
+        scheduler.AdvanceTo(new DateTimeOffset(new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Local)).UtcTicks);
+
+        // Act
+        scheduler.RunDaily(TimeSpan.FromHours(12), () => runs++);
+        scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
+
+        // Assert
+        Assert.Equal(1, runs);
+    }
 }

@@ -45,6 +45,13 @@ public class Notify : INotify
         Services.Notify.MobileAppA53(new() { Title = title, Message = message, Data = data });
     }
 
+    public void NotifyGsmKenChoices(string title, string message, NotifyTagEnum tag, IReadOnlyList<(NotifyActionEnum Action, string Text)> choices)
+    {
+        var data = ConstructData(null, false, null, NotifyPriorityEnum.high, null, tag);
+        data.actions = choices.Select(x => new RecordNotifyAction(new NotifyAction(x.Action, x.Text))).ToList();
+        Services.Notify.MobileAppA53(new() { Title = title, Message = message, Data = data });
+    }
+
     public void NotifyGsmKenTTS(string message)
     {
         var title = message;
