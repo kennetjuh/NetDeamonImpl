@@ -107,4 +107,13 @@ public class SettingsProviderTest
 
         Assert.Equal(["C", "B", "A"], values);
     }
+
+    [Fact]
+    public void Get_ToggleOn_WinsFromDefaultOff()
+    {
+        var setting = new ToggleSetting("Off by default", Default: false);
+        _ha.TriggerStateChange(setting.EntityId, new EntityState { State = "on" });
+
+        Assert.True(_provider.Get(setting));
+    }
 }

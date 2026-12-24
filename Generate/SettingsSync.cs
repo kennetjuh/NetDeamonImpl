@@ -145,79 +145,163 @@ public static class SettingsSync
         return All(sections).Where(s => !known.Contains(s.EntityId)).Select(s => s.EntityId).ToList();
     }
 
+    /// <summary>A section with at most this many settings is shown on the start page instead of on its own page.</summary>
+    public const int MaxSettingsOnStartPage = 2;
+
+    /// <summary>The title of the card on the start page with the settings of all small sections.</summary>
+    public const string SmallSectionsTitle = "General";
+
     /// <summary>
-    /// Writes the settings view of a dashboard as a masonry view: one entities card per settings group,
-    /// with the group as its title. Cards are recognised by that title (or, in the older sections layout,
-    /// by a section's heading or card title), so the order the owner chose in Home Assistant stays.
-    /// New groups are added at the end, groups that are no longer in the code are removed.
+    /// Writes the settings views of a dashboard: a start page with a button per section and one card with the
+    /// settings of the small sections, followed by one page per button. The order of the sections on the start page
+    /// is kept, so the owner can change it in Home Assistant; new sections go at the end. Pages of sections that are
+    /// no longer in the code are removed. Other views of the dashboard are not touched.
     /// </summary>
-    public static JsonObject MergeSettingsView(JsonObject config, string viewPath, string viewTitle, IReadOnlyList<SettingSection> sections)
+    public static JsonObject MergeSettingsViews(JsonObject config, string dashboard, string viewPath, string viewTitle, IReadOnlyList<SettingSection> sections)
     {
         var views = config["views"] as JsonArray ?? [];
         config["views"] = views;
-        var view = views.OfType<JsonObject>().FirstOrDefault(v => (string?)v["path"] == viewPath);
-        if (view is null)
+        var start = views.OfType<JsonObject>().FirstOrDefault(v => (string?)v["path"] == viewPath);
+        if (start is null)
         {
-            view = new JsonObject { ["title"] = viewTitle, ["path"] = viewPath };
-            views.Add(view);
+            start = new JsonObject { ["title"] = viewTitle, ["path"] = viewPath };
+            views.Add(start);
         }
 
-        var order = ExistingTitles(view).ToList();
-        view["type"] = "masonry";
-        view.Remove("sections");
-        view.Remove("badges");
+        var startUrl = $"/{dashboard}/{viewPath}";
+        var ordered = KeepOrder(start, sections, startUrl);
+        var large = ordered.Where(s => s.Settings.Count > MaxSettingsOnStartPage).ToList();
+        var small = ordered.Where(s => s.Settings.Count <= MaxSettingsOnStartPage).ToList();
 
-        var byTitle = sections.ToDictionary(s => s.Title);
-        var result = new JsonArray();
-        foreach (var title in order)
+        start["type"] = "masonry";
+        start["icon"] = "mdi:view-grid-outline";
+        start.Remove("sections");
+        start.Remove("badges");
+        var cards = new JsonArray();
+        if (large.Count > 0)
         {
-            if (byTitle.Remove(title, out var settings))
-            {
-                result.Add(Card(settings));
-            }
+            cards.Add(ButtonGrid(large, startUrl));
         }
-        foreach (var settings in sections)
+        if (small.Count > 0)
         {
-            if (byTitle.ContainsKey(settings.Title))
-            {
-                result.Add(Card(settings));
-            }
+            // Full names: the title of this card does not say which section a setting belongs to.
+            cards.Add(Card(SmallSectionsTitle, small.SelectMany(s => s.Settings).Select(s => (s, RowName(s)))));
         }
-        view["cards"] = result;
+        start["cards"] = cards;
+
+        foreach (var page in views.OfType<JsonObject>().Where(v => ((string?)v["path"])?.StartsWith($"{viewPath}-", StringComparison.Ordinal) == true).ToList())
+        {
+            views.Remove(page);
+        }
+        var index = views.IndexOf(start);
+        foreach (var section in large)
+        {
+            views.Insert(++index, Page(section, viewPath, startUrl));
+        }
         return config;
     }
 
-    private static IEnumerable<string> ExistingTitles(JsonObject view) =>
-        (view["cards"] as JsonArray ?? []).OfType<JsonObject>().Select(c => (string?)c["title"])
-            .Concat((view["sections"] as JsonArray ?? []).OfType<JsonObject>().Select(Heading))
-            .OfType<string>();
+    /// <summary>The sections in the order in which their button or their settings are on the start page now, new sections last.</summary>
+    private static List<SettingSection> KeepOrder(JsonObject start, IReadOnlyList<SettingSection> sections, string startUrl)
+    {
+        var current = Strings(start).ToList();
+        return sections
+            .OrderBy(section =>
+            {
+                var marks = section.Settings.Select(s => s.EntityId).Append(PagePath(section, startUrl)).ToHashSet();
+                var position = current.FindIndex(marks.Contains);
+                return position < 0 ? int.MaxValue : position;
+            })
+            .ToList();
+    }
 
-    private static string? Heading(JsonObject section) =>
-        (section["cards"] as JsonArray)?.OfType<JsonObject>()
-            .Select(c => (string?)c["type"] == "heading" ? (string?)c["heading"] : (string?)c["title"])
-            .FirstOrDefault(h => h is not null);
+    /// <summary>All text values in a piece of dashboard configuration, in order.</summary>
+    private static IEnumerable<string> Strings(JsonNode? node) => node switch
+    {
+        JsonObject o => o.SelectMany(p => Strings(p.Value)),
+        JsonArray a => a.SelectMany(Strings),
+        JsonValue v when v.TryGetValue<string>(out var text) => [text],
+        _ => [],
+    };
+
+    /// <summary>The path or URL of a section's page: "Day night" with start "settings" becomes "settings-day-night".</summary>
+    private static string PagePath(SettingSection section, string start) => $"{start}-{Setting.Slugify(section.Title).Replace('_', '-')}";
 
     /// <summary>card-mod style for the card title: smaller than the default, bold, with the header toggle inline.</summary>
     public const string TitleStyle =
         ".card-header { font-size: 20px; font-weight: bold; line-height: 28px; padding-top: 16px; padding-bottom: 16px; }";
 
-    /// <summary>The name on the dashboard. A number setting shows its range, for example "Night lux (0–200 lx)".</summary>
-    public static string RowName(Setting setting) => setting switch
+    /// <summary>The name on the dashboard. A number setting shows its range, for example "Night lux (0–200)"; the unit is in the input box.</summary>
+    public static string RowName(Setting setting) => WithRange(setting, setting.DashboardName ?? setting.Name);
+
+    /// <summary>The name on the page of its section, without the section: "Holiday start time" is "Start time" on the page Holiday.</summary>
+    public static string ShortRowName(SettingSection section, Setting setting)
     {
-        NumberSetting n => $"{n.Name} ({Number(n.Min)}–{Number(n.Max)}{(n.Unit is null ? "" : " " + n.Unit)})",
-        _ => setting.Name,
-    };
+        var name = setting.DashboardName ?? setting.Name;
+        if (name.StartsWith(section.Title + " ", StringComparison.OrdinalIgnoreCase))
+        {
+            name = name[(section.Title.Length + 1)..];
+            name = char.ToUpperInvariant(name[0]) + name[1..];
+        }
+        return WithRange(setting, name);
+    }
+
+    private static string WithRange(Setting setting, string name) =>
+        setting is NumberSetting n ? $"{name} ({Number(n.Min)}–{Number(n.Max)})" : name;
 
     private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static JsonObject Card(SettingSection section) => new()
+    /// <summary>The buttons of the start page, in the style of the view Navigate of HomeControl.</summary>
+    private static JsonObject ButtonGrid(IEnumerable<SettingSection> sections, string startUrl) => new()
+    {
+        ["type"] = "custom:stack-in-card",
+        ["mode"] = "vertical",
+        ["cards"] = new JsonArray(new JsonObject
+        {
+            ["type"] = "grid",
+            ["square"] = false,
+            ["columns"] = 3,
+            ["cards"] = new JsonArray(sections.Select(s => (JsonNode)new JsonObject
+            {
+                ["type"] = "button",
+                ["name"] = s.Title,
+                ["icon"] = s.Icon,
+                ["icon_height"] = "32px",
+                ["show_state"] = false,
+                ["tap_action"] = Navigate(PagePath(s, startUrl)),
+            }).ToArray()),
+        }),
+    };
+
+    private static JsonObject Page(SettingSection section, string viewPath, string startUrl) => new()
+    {
+        ["title"] = section.Title,
+        ["path"] = PagePath(section, viewPath),
+        ["icon"] = section.Icon,
+        ["type"] = "masonry",
+        ["cards"] = new JsonArray(
+            new JsonObject
+            {
+                ["type"] = "heading",
+                ["heading"] = "Back",
+                ["heading_style"] = "title",
+                ["icon"] = "mdi:arrow-left",
+                ["tap_action"] = Navigate(startUrl),
+                ["card_mod"] = new JsonObject { ["style"] = "ha-card { padding: 12px 8px !important; }" },
+            },
+            Card(section.Title, section.Settings.Select(s => (s, ShortRowName(section, s))))),
+    };
+
+    private static JsonObject Navigate(string path) => new() { ["action"] = "navigate", ["navigation_path"] = path };
+
+    private static JsonObject Card(string title, IEnumerable<(Setting Setting, string Name)> rows) => new()
     {
         ["type"] = "entities",
-        ["title"] = section.Title,
+        ["title"] = title,
         ["card_mod"] = new JsonObject { ["style"] = TitleStyle },
         ["show_header_toggle"] = false,
-        ["entities"] = new JsonArray(section.Settings
-            .Select(s => (JsonNode)new JsonObject { ["entity"] = s.EntityId, ["name"] = RowName(s) })
+        ["entities"] = new JsonArray(rows
+            .Select(r => (JsonNode)new JsonObject { ["entity"] = r.Setting.EntityId, ["name"] = r.Name })
             .ToArray()),
     };
 }

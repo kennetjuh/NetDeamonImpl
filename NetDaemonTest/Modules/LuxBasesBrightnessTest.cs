@@ -98,5 +98,21 @@ namespace NetDaemonTest.Modules
             // Assert
             Assert.Equal(1, actual);
         }
+
+        [Theory]
+        [InlineData("19.9", 0)]
+        [InlineData("20", 10)]
+        [InlineData("50", 20)]
+        public void GetBrightness_BorderOfARange_BelongsToTheBrighterStep(string lux, double expected)
+        {
+            // Arrange - six steps of 10
+            haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = lux });
+
+            // Act
+            var brightness = new LuxBasedBrightness(haContextMock.Object).GetBrightness(0, 60);
+
+            // Assert
+            Assert.Equal(expected, brightness);
+        }
     }
 }

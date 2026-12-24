@@ -108,13 +108,9 @@ public class Woonkamer : AreaBase
 
             }
 
-            void Move(double? position)
+            void Move(double position)
             {
                 StopAfterTask();
-                if (position == null)
-                {
-                    return;
-                }
                 foreach (var gordijn in GordijnEntities)
                 {
                     gordijn.SetCoverPosition((long)position);

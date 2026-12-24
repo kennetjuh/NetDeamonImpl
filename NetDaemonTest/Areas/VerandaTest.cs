@@ -1,6 +1,7 @@
 using Moq;
 using NetDaemon.HassModel.Entities;
 using NetDaemonImpl.apps.Areas;
+using NetDaemonInterface;
 using NetDaemonTest.Apps.Helpers;
 using Xunit;
 
@@ -78,6 +79,52 @@ public class VerandaTest : TestBase
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(4).Ticks);
         HaMock.TriggerStateChange(Entities.BinarySensor.MotionVeranda, "on");
         Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+
+        // Assert
+        VerifyLightOff(Times.Never());
+    }
+
+    [Fact]
+    public void Veranda_MotionLightOff_MotionDoesNothing()
+    {
+        // Arrange
+        CreateVerandaAtNight();
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(5).Ticks);
+        SetToggle(Settings.Motion.VerandaLight, false);
+        LightControlMock.Invocations.Clear();
+
+        // Act - the light may be on by the wall switch
+        HaMock.TriggerStateChange(Entities.BinarySensor.MotionVeranda, "on");
+        HaMock.TriggerStateChange(Entities.BinarySensor.MotionVeranda, "off");
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+
+        // Assert
+        LightControlMock.Verify(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>()), Times.Never);
+    }
+
+    [Fact]
+    public void Veranda_MotionLightTurnedOff_LightOnByMotion_OffAtOnce_Once()
+    {
+        // Arrange
+        CreateVerandaAtNight();
+
+        // Act
+        SetToggle(Settings.Motion.VerandaLight, false);
+        VerifyLightOff(Times.Once());
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+
+        // Assert
+        VerifyLightOff(Times.Once());
+    }
+
+    [Fact]
+    public void Veranda_MotionLightTurnedOn_LightUntouched()
+    {
+        // Arrange
+        CreateVerandaAtNight();
+
+        // Act
+        SetToggle(Settings.Motion.VerandaLight, true);
 
         // Assert
         VerifyLightOff(Times.Never());

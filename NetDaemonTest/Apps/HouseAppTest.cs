@@ -16,11 +16,13 @@ public class HouseAppTest : TestBase
 {
     private readonly Subject<DayNightEvent> dayNightSubject = new();
     private readonly Subject<HouseStateEvent> houseStateSubject = new();
+    private readonly Subject<ButtonEvent> buttonSubject = new();
 
     private void SetupObservables()
     {
         DayNightEventsMock.Setup(x => x.DayNightEvent).Returns(dayNightSubject);
         HouseStateEventsMock.Setup(x => x.Event).Returns(houseStateSubject);
+        DeconzButtonEventsMock.Setup(x => x.Event).Returns(buttonSubject);
         // RegisterServiceCallBack internally calls CallService("netdaemon", "register_service", ...)
         HaMock.Setup(x => x.CallService("netdaemon", "register_service", null, It.IsAny<object>()));
     }
@@ -338,5 +340,216 @@ public class HouseAppTest : TestBase
         HaMock.Verify(x => x.CallService("input_text", "set_value",
             It.Is<ServiceTarget>(s => s.EntityIds!.SingleOrDefault()! == Entities.InputText.Housestate.EntityId),
             It.IsAny<InputTextSetValueParameters>()), Times.Exactly(calls));
+    }
+
+    [Fact]
+    public void HouseApp_ChangeHouseStateService_Holiday_PublishedWithAlarm()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupObservables();
+        LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), 0)).Returns(false);
+        HouseStateEventsMock.Setup(x => x.Publish(It.IsAny<HouseStateEvent>())).Callback<HouseStateEvent>(houseStateSubject.OnNext);
+        var app = Context.GetApp<HouseApp>();
+        SetupSetHouseState(HouseStateEnum.Holiday);
+        SetupAwayAction();
+
+        // Act
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            domain = "netdaemon",
+            service = "ChangeHouseState",
+            service_data = new { state = "Holiday" },
+        });
+        HaMock.TriggerEvent(new Event { EventType = "call_service", DataElement = data });
+
+        // Assert - other apps get it once and the alarm is armed; the house itself changes once
+        HouseStateEventsMock.Verify(x => x.Publish(It.Is<HouseStateEvent>(e => e.State == HouseStateEnum.Holiday && e.ArmAlarm)), Times.Once);
+        HaMock.Verify(x => x.CallService("input_text", "set_value", It.IsAny<ServiceTarget>(),
+            It.Is<InputTextSetValueParameters>(p => p.Value == "Holiday")), Times.Once);
+        VerifyEverythingOff();
+    }
+
+    private void CreateHouseAppAndPress(ButtonEvent press)
+    {
+        ResetAllMocks();
+        SetupObservables();
+        LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(false);
+        HaMock.Setup(x => x.CallService("switch", It.IsAny<string>(), It.IsAny<ServiceTarget>(), null));
+        Context.GetApp<HouseApp>();
+        LightControlMock.Invocations.Clear();
+        HaMock.Invocations.Clear();
+
+        buttonSubject.OnNext(press);
+    }
+
+    [Fact]
+    public void HouseApp_BankButton_Single_RestOfTheHouseOff()
+    {
+        // Act
+        CreateHouseAppAndPress(new ButtonEvent(ButtonAreas.Woonkamer.Bank, ButtonEventType.Single, DateTime.MinValue));
+
+        // Assert - every light outside the living room goes off, only the Eiland light is on like in Awake
+        LightEntity[] off =
+        [
+            Entities.Light.LightKeuken, Entities.Light.Eetkamer,
+            Entities.Light.Inkom, Entities.Light.Washal,
+            Entities.Light.LightBadkamer, Entities.Light.LightBadkamerNis,
+            Entities.Light.HalBoven, Entities.Light.HalBovenZij,
+            Entities.Light.SlaapkamerCaitlyn, Entities.Light.SlaapkamerDamon, Entities.Light.SlaapkamerKen, Entities.Light.Rommelkamer,
+            Entities.Light.LightVeranda, Entities.Light.SfeerGarage,
+            Entities.Light.LightGarageLinks, Entities.Light.LightGarageRechts1, Entities.Light.LightGarageRechts2,
+        ];
+        foreach (var light in off)
+        {
+            VerifySetLight(light, 0, Times.Once());
+        }
+        VerifySetLight(Entities.Light.LightKeukenEiland, 50, Times.Once());
+        HaMock.VerifyServiceCalled(Entities.Switch.PlugKelder, "switch", "turn_off");
+
+        // Assert - nothing else: not the lights of the Woonkamer app, the christmas plugs or the house state
+        LightControlMock.Verify(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>()), Times.Exactly(off.Length + 1));
+        HaMock.Verify(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Once);
+    }
+
+    [Fact]
+    public void HouseApp_OtherPresses_NothingChanges()
+    {
+        ButtonEvent[] presses =
+        [
+            new(ButtonAreas.Woonkamer.Bank, ButtonEventType.Double, DateTime.MinValue),
+            new(ButtonAreas.Woonkamer.Bank, ButtonEventType.LongPress, DateTime.MinValue),
+            new(ButtonAreas.Woonkamer.Woonkamer, ButtonEventType.Single, DateTime.MinValue),
+        ];
+        foreach (var press in presses)
+        {
+            // Act
+            CreateHouseAppAndPress(press);
+
+            // Assert
+            LightControlMock.Verify(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>()), Times.Never);
+            HaMock.Verify(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
+        }
+    }
+
+    [Fact]
+    public void HouseApp_Awake_ChristmasPlugsOn()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupObservables();
+        SetupAwake();
+        var app = Context.GetApp<HouseApp>();
+
+        // Act
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+            new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
+
+        // Assert
+        foreach (var plug in new[] { Entities.Switch.Kerstboom, Entities.Switch.PlugKerst2, Entities.Switch.PlugKerst3 })
+        {
+            HaMock.VerifyServiceCalled(plug, "switch", "turn_on");
+            HaMock.VerifyServiceCalled(plug, "switch", "turn_off", null, Times.Never());
+        }
+    }
+
+    [Fact]
+    public void HouseApp_AwakeFromInkom_SecondPressAfterExactly2Seconds_InkomLightOff()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupObservables();
+        SetupAwake();
+        var app = Context.GetApp<HouseApp>();
+
+        // Act
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+            new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, Scheduler.Now.UtcDateTime.AddSeconds(-2))));
+
+        // Assert
+        VerifySetLight(Entities.Light.Inkom, 0, Times.Once());
+        VerifySetLight(Entities.Light.Inkom, 10, Times.Never());
+    }
+
+    private SwitchEntity[] ChristmasPlugs => [Entities.Switch.Kerstboom, Entities.Switch.PlugKerst2, Entities.Switch.PlugKerst3];
+
+    private void VerifyChristmasPlugs(string service, Times times)
+    {
+        foreach (var plug in ChristmasPlugs)
+        {
+            HaMock.VerifyServiceCalled(plug, "switch", service, null, times);
+        }
+    }
+
+    private void StartHouse(HouseStateEnum state)
+    {
+        ResetAllMocks();
+        SetupObservables();
+        SetupAwake();
+        HaMock.Setup(x => x.CallService("input_text", "set_value", It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        HaMock.Setup(x => x.CallService("input_boolean", "turn_on", It.IsAny<ServiceTarget>(), null));
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, state.ToString());
+        Context.GetApp<HouseApp>();
+    }
+
+    private void Press(HouseStateEnum state) =>
+        houseStateSubject.OnNext(new HouseStateEvent(state, new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
+
+    [Theory]
+    [InlineData(HouseStateEnum.Awake)]
+    [InlineData(HouseStateEnum.Away)]
+    [InlineData(HouseStateEnum.Sleeping)]
+    [InlineData(HouseStateEnum.Holiday)]
+    public void ChristmasOff_HouseStateLeavesThePlugsAlone(HouseStateEnum state)
+    {
+        StartHouse(HouseStateEnum.Awake);
+        SetToggle(Settings.Christmas.Mode, false);
+        HaMock.Invocations.Clear();
+
+        Press(state);
+
+        VerifyChristmasPlugs("turn_on", Times.Never());
+        VerifyChristmasPlugs("turn_off", Times.Never());
+    }
+
+    [Theory]
+    [InlineData(HouseStateEnum.Awake, true)]
+    [InlineData(HouseStateEnum.Away, false)]
+    [InlineData(HouseStateEnum.Sleeping, false)]
+    public void ChristmasTurnedOn_PlugsOnAtOnce_OnlyWhileAwake(HouseStateEnum state, bool on)
+    {
+        StartHouse(state);
+
+        SetToggle(Settings.Christmas.Mode, true);
+
+        VerifyChristmasPlugs("turn_on", on ? Times.Once() : Times.Never());
+        VerifyChristmasPlugs("turn_off", Times.Never());
+    }
+
+    [Fact]
+    public void ChristmasTurnedOff_PlugsOffAtOnce()
+    {
+        StartHouse(HouseStateEnum.Awake);
+
+        SetToggle(Settings.Christmas.Mode, false);
+
+        VerifyChristmasPlugs("turn_off", Times.Once());
+        VerifyChristmasPlugs("turn_on", Times.Never());
+    }
+
+    [Theory]
+    [InlineData(HouseStateEnum.Sleeping, false, 1)]
+    [InlineData(HouseStateEnum.Sleeping, true, 0)]
+    [InlineData(HouseStateEnum.Away, false, 0)]
+    [InlineData(HouseStateEnum.Awake, false, 0)]
+    public void MotionLightsOff_OnAgainAtSleeping(HouseStateEnum state, bool motionLights, int calls)
+    {
+        StartHouse(HouseStateEnum.Awake);
+        SetToggle(Settings.Motion.Lights, motionLights);
+
+        Press(state);
+
+        HaMock.Verify(x => x.CallService("input_boolean", "turn_on",
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_boolean.motion_lights"), null), Times.Exactly(calls));
     }
 }

@@ -352,4 +352,79 @@ public class DiscoAppTest : TestBase
         // Assert - every interval tried again
         Assert.InRange(LightControlMock.Invocations.Count, 4, 8);
     }
+
+    [Fact]
+    public void DiscoApp_ZigbeeStickLight_NotPartOfTheDisco()
+    {
+        // Arrange - the light of the Zigbee stick itself
+        ResetAllMocks();
+        var stick = TestDevices.Create("stick");
+        typeof(Device).GetProperty(nameof(Device.Name))!.SetValue(stick, "Home Assistant Connect ZBT-2");
+        HaMock.Object.Registrations["light.stick"] = new EntityRegistration { Id = "light.stick", Device = stick };
+        HaMock.Object.TriggerStateChange("light.stick", "on", new { supported_color_modes = new[] { "hs" }, color_mode = "hs" });
+        SetupColourChanges();
+        var app = Context.GetApp<DiscoApp>();
+
+        // Act
+        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
+
+        // Assert
+        Assert.Empty(LightControlMock.Invocations);
+    }
+
+    [Fact]
+    public void StartDisco_Twice_StillOneColourChangePerInterval()
+    {
+        // Arrange
+        ResetAllMocks();
+        AddLights();
+        SetupColourChanges();
+        var app = Context.GetApp<DiscoApp>();
+
+        // Act
+        app.StartDisco(LightControlMock.Object);
+        app.StartDisco(LightControlMock.Object);
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(20).Ticks);
+
+        // Assert - an interval is 2.5 to 5 s; two timers per light would give at least 8 changes
+        Assert.InRange(ColourChanges("light.rgb"), 4, 7);
+    }
+
+    [Fact]
+    public void DiscoApp_OffAndOnAgain_ColourChangesStartAgainAtTheSamePace()
+    {
+        // Arrange
+        ResetAllMocks();
+        AddLights();
+        SetupColourChanges();
+        HaMock.Setup(x => x.CallService("light", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        var app = Context.GetApp<DiscoApp>();
+        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+
+        // Act
+        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+
+        // Assert - the timers of the first time are gone, otherwise there would be at least 8 changes
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(20).Ticks);
+        Assert.InRange(ColourChanges("light.rgb"), 4, 7);
+    }
+
+    [Fact]
+    public void DiscoApp_LightWithoutColourMode_TurnedOnWithoutColour()
+    {
+        // Arrange
+        ResetAllMocks();
+        HaMock.Object.TriggerStateChange("light.new", "on", new { supported_color_modes = new[] { "hs" }, brightness = 80 });
+        HaMock.Setup(x => x.CallService("light", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        var app = Context.GetApp<DiscoApp>();
+
+        // Act
+        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
+
+        // Assert
+        VerifyTurnOn("light.new", p => p.RgbColor == null && p.XyColor == null && p.ColorTempKelvin == null, Times.Once());
+    }
 }

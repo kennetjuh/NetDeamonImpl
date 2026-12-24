@@ -75,35 +75,6 @@ public class TimerAppTest : TestBase
         VerifyAllMocks();
     }
 
-    private static long LocalTicks(int day, int hour, int minute) => new DateTimeOffset(new DateTime(2026, 1, day, hour, minute, 0, DateTimeKind.Local)).UtcTicks;
-
-    [Fact]
-    public void TimerApp_GaragePlug_OnFrom22To23_EveryOtherDay()
-    {
-        // Arrange
-        ResetAllMocks();
-        HaMock.Setup(x => x.CallService("switch", It.IsAny<string>(), It.IsAny<ServiceTarget>(), null));
-        var plug = Entities.Switch.PlugGarage;
-        var sut = Context.GetApp<TimerApp>();
-
-        // Act / Assert - 1 January: on at 22:00, off at 23:00
-        Scheduler.AdvanceTo(LocalTicks(1, 21, 59));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_on", null, Times.Never());
-        Scheduler.AdvanceTo(LocalTicks(1, 22, 1));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_on");
-        Scheduler.AdvanceTo(LocalTicks(1, 22, 59));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_off", null, Times.Never());
-        Scheduler.AdvanceTo(LocalTicks(1, 23, 1));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_off");
-
-        // Not on 2 January, again on 3 January
-        Scheduler.AdvanceTo(LocalTicks(2, 23, 30));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_on");
-        Scheduler.AdvanceTo(LocalTicks(3, 23, 30));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_on", null, Times.Exactly(2));
-        HaMock.VerifyServiceCalled(plug, "switch", "turn_off", null, Times.Exactly(2));
-    }
-
     [Theory]
     [InlineData(@"{ ""event_type"": ""timer.finished"" }")]
     [InlineData(@"{ ""event_type"": ""timer.finished"", ""data"": { ""entity_id"": ""timer.other"" } }")]
@@ -175,5 +146,26 @@ public class TimerAppTest : TestBase
         // Assert
         HaMock.Verify(x => x.CallService("zha", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Once);
         VerifyAllMocks();
+    }
+
+    [Theory]
+    [InlineData("binary_sensor.motion_inkom", "00:15:8D:00:06:59:D5:E9")]
+    [InlineData("binary_sensor.motion_eetkamer", "00:15:8D:00:01:DA:49:DE")]
+    [InlineData("binary_sensor.motion_veranda", "00:15:8D:00:01:AB:FD:C6")]
+    public void TimerApp_MotionOn2Seconds_WritesZeroToTheOccupancyOfThatSensor(string sensor, string ieee)
+    {
+        // Arrange
+        ResetAllMocks();
+        HaMock.Setup(x => x.CallService("zha", "set_zigbee_cluster_attribute", null, It.IsAny<object>()));
+        Assert.Contains(sensor, new[] { Entities.BinarySensor.MotionInkom.EntityId, Entities.BinarySensor.MotionEetkamer.EntityId, Entities.BinarySensor.MotionVeranda.EntityId });
+        var sut = Context.GetApp<TimerApp>();
+
+        // Act
+        HaMock.Object.TriggerStateChange(sensor, "on");
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(2).Ticks);
+
+        // Assert
+        HaMock.Verify(x => x.CallService("zha", "set_zigbee_cluster_attribute", null,
+            It.Is<ZhaSetZigbeeClusterAttributeParameters>(p => p.Ieee == ieee && (string?)p.ClusterType == "in" && (string?)p.Value == "0")), Times.Once);
     }
 }

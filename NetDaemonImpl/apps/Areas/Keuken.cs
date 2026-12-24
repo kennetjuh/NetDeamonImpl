@@ -21,7 +21,7 @@ public class Keuken : AreaBase
         eiland = _entities.Light.LightKeukenEiland;
         keuken = _entities.Light.LightKeuken;
 
-        SubscribeToHouseMotion();
+        SubscribeToHouseMotion([keuken]);
         SubscribeToButtons(ButtonAreas.Keuken);
     }
 

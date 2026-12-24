@@ -21,7 +21,7 @@ using System.Reflection;
 
 try
 {
-    Console.WriteLine("Starting v4.102");
+    Console.WriteLine("Starting v4.121");
     await Host.CreateDefaultBuilder(args)
         .UseNetDaemonAppSettings()
         .UseNetDaemonDefaultLogging()
@@ -39,6 +39,9 @@ try
             SharedHaContext.AddSharedHaContext(services);
             services.AddKeyedSingleton<IScheduler>(SharedScheduler.Key, (sp, _) =>
                 SharedScheduler.Create(DefaultScheduler.Instance, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SharedScheduler))));
+            services.AddKeyedSingleton<IScheduler>(SharedScheduler.CameraKey, (sp, _) =>
+                SharedScheduler.Create(NewThreadScheduler.Default, sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SharedScheduler))));
+            services.AddSingleton(Random.Shared);
             services.AddSingleton<IDelayProvider, DelayProvider>();
             services.AddSingleton<ILightControl, LightControl>();
             services.AddSingleton<ILuxBasedBrightness, LuxBasedBrightness>();

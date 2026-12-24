@@ -96,7 +96,7 @@ public class SettingsSyncTest
     [Fact]
     public void RowName_NumberShowsRange()
     {
-        Assert.Equal("Night brightness Hal (1–255 %)", SettingsSync.RowName(Brightness));
+        Assert.Equal("Night brightness Hal (1–255)", SettingsSync.RowName(Brightness));
         Assert.Equal("Elevation (-20–10.5)", SettingsSync.RowName(new NumberSetting("Elevation", -20, 10.5, Default: 0)));
         Assert.Equal("Kids alarm", SettingsSync.RowName(Alarm));
     }
@@ -172,74 +172,134 @@ public class SettingsSyncTest
         Assert.Equal(["input_datetime.beddenalarmkids", "input_number.night_brightness_hal"], SettingsSync.Missing(Sections, registry));
     }
 
-    private static List<string?> CardTitles(JsonObject view) => view["cards"]!.AsArray().Select(c => (string?)c!["title"]).ToList();
-
     [Fact]
-    public void MergeSettingsView_NewView_CardPerGroupInCodeOrder()
+    public void RowNames_DashboardNameWins()
     {
-        var config = new JsonObject { ["views"] = new JsonArray(new JsonObject { ["path"] = "other" }) };
+        var setting = Brightness with { DashboardName = "Hall" };
 
-        SettingsSync.MergeSettingsView(config, "settings", "Settings", Sections);
-
-        var view = config["views"]![1]!.AsObject();
-        Assert.Equal("masonry", (string?)view["type"]);
-        Assert.Equal("Settings", (string?)view["title"]);
-        Assert.Equal(["Kids", "Night brightness"], CardTitles(view));
-        var card = view["cards"]![0]!;
-        Assert.Equal("entities", (string?)card["type"]);
-        Assert.Equal(SettingsSync.TitleStyle, (string?)card["card_mod"]!["style"]);
-        Assert.False((bool?)card["show_header_toggle"]);
-        Assert.Equal(["input_boolean.kids_alarm", "input_datetime.beddenalarmkids"], card["entities"]!.AsArray().Select(e => (string?)e!["entity"]));
-        Assert.Equal("other", (string?)config["views"]![0]!["path"]);
+        Assert.Equal("Hall (1–255)", SettingsSync.RowName(setting));
+        Assert.Equal("Hall (1–255)", SettingsSync.ShortRowName(Sections[1], setting));
+        Assert.Equal("Night brightness Hal", SettingsSync.HelperData(setting)["name"]);
     }
 
     [Fact]
-    public void MergeSettingsView_KeepsCardOrder_AddsNew_RemovesOld()
+    public void ShortRowName_LeavesOutTheSection()
+    {
+        var section = new SettingSection("Night brightness", [Brightness]);
+
+        Assert.Equal("Hal (1–255)", SettingsSync.ShortRowName(section, Brightness));
+        Assert.Equal("Start time", SettingsSync.ShortRowName(new("Holiday", []), new TimeSetting("Holiday start time", new TimeOnly(10, 0))));
+        Assert.Equal("Day night", SettingsSync.ShortRowName(new("Day night", []), new ToggleSetting("Day night")));
+        Assert.Equal("Veranda motion light", SettingsSync.ShortRowName(new("Motion", []), new ToggleSetting("Veranda motion light")));
+    }
+
+    private static readonly SettingSection Holiday = new("Holiday",
+        [new ToggleSetting("Holiday radio"), new NumberSetting("Holiday volume", 1, 50, Default: 10, Unit: "%"), new TimeSetting("Holiday bedtime", new TimeOnly(22, 0))], "mdi:palm-tree");
+    private static readonly SettingSection DayNight = new("Day night",
+        [new ToggleSetting("Day night"), new ToggleSetting("Night a"), new ToggleSetting("Night b")]);
+    private static readonly SettingSection Kids = new("Kids", [Alarm, Time]);
+    private static readonly SettingSection Christmas = new("Christmas", [new ToggleSetting("Christmas")]);
+
+    private static JsonObject Merge(JsonObject config, params SettingSection[] sections) =>
+        SettingsSync.MergeSettingsViews(config, "my-dashboard", "settings", "Settings", sections);
+
+    private static List<string?> Paths(JsonObject config) => config["views"]!.AsArray().Select(v => (string?)v!["path"]).ToList();
+
+    private static JsonArray Buttons(JsonObject config, int view = 0) => config["views"]![view]!["cards"]![0]!["cards"]![0]!["cards"]!.AsArray();
+
+    private static List<string?> Names(JsonArray cards) => cards.Select(c => (string?)c!["name"]).ToList();
+
+    private static List<string?> Entities(JsonNode card) => card["entities"]!.AsArray().Select(e => (string?)e!["entity"]).ToList();
+
+    [Fact]
+    public void MergeSettingsViews_ButtonsForLargeSections_OneCardForSmallSections()
+    {
+        var config = Merge(new JsonObject { ["views"] = new JsonArray(new JsonObject { ["path"] = "other" }) }, Kids, Holiday, Christmas, DayNight);
+
+        Assert.Equal(["other", "settings", "settings-holiday", "settings-day-night"], Paths(config));
+        var start = config["views"]![1]!;
+        Assert.Equal("masonry", (string?)start["type"]);
+        Assert.Equal("Settings", (string?)start["title"]);
+        Assert.Equal(2, start["cards"]!.AsArray().Count);
+        var buttons = Buttons(config, view: 1);
+        Assert.Equal(["Holiday", "Day night"], Names(buttons));
+        Assert.Equal(["mdi:palm-tree", SettingSection.DefaultIcon], buttons.Select(b => (string?)b!["icon"]));
+        Assert.Equal(
+            ["/my-dashboard/settings-holiday", "/my-dashboard/settings-day-night"],
+            buttons.Select(b => (string?)b!["tap_action"]!["navigation_path"]));
+        var general = start["cards"]![1]!;
+        Assert.Equal(SettingsSync.SmallSectionsTitle, (string?)general["title"]);
+        Assert.Equal(["input_boolean.kids_alarm", "input_datetime.beddenalarmkids", "input_boolean.christmas"], Entities(general));
+        Assert.Equal("Kids alarm", (string?)general["entities"]![0]!["name"]);
+    }
+
+    [Fact]
+    public void MergeSettingsViews_PageHasBackAndShortNames()
+    {
+        var config = Merge(new JsonObject(), Holiday);
+
+        var page = config["views"]![1]!;
+        Assert.Equal("Holiday", (string?)page["title"]);
+        Assert.Equal("mdi:palm-tree", (string?)page["icon"]);
+        var back = page["cards"]![0]!;
+        Assert.Equal("Back", (string?)back["heading"]);
+        Assert.Equal("/my-dashboard/settings", (string?)back["tap_action"]!["navigation_path"]);
+        var card = page["cards"]![1]!;
+        Assert.Equal("entities", (string?)card["type"]);
+        Assert.Equal("Holiday", (string?)card["title"]);
+        Assert.Equal(SettingsSync.TitleStyle, (string?)card["card_mod"]!["style"]);
+        Assert.False((bool?)card["show_header_toggle"]);
+        Assert.Equal(["input_boolean.holiday_radio", "input_number.holiday_volume", "input_datetime.holiday_bedtime"], Entities(card));
+        Assert.Equal(["Radio", "Volume (1–50)", "Bedtime"], Names(card["entities"]!.AsArray()));
+    }
+
+    [Fact]
+    public void MergeSettingsViews_OnlySmallOrOnlyLargeSections_HasNoEmptyCard()
+    {
+        var small = Merge(new JsonObject(), Kids);
+        var large = Merge(new JsonObject(), Holiday);
+
+        Assert.Equal("entities", (string?)Assert.Single(small["views"]![0]!["cards"]!.AsArray())!["type"]);
+        Assert.Equal("custom:stack-in-card", (string?)Assert.Single(large["views"]![0]!["cards"]!.AsArray())!["type"]);
+    }
+
+    [Fact]
+    public void MergeSettingsViews_FromOneCardPerSection_KeepsOrder()
     {
         var config = JsonNode.Parse("""
             {"views":[{"title":"Settings","path":"settings","theme":"x","type":"masonry","badges":[],"cards":[
-                {"type":"entities","title":"Removed group","entities":[]},
-                {"type":"entities","title":"Night brightness","entities":[]},
-                {"type":"markdown","content":"no title"}
-            ]}]}
+                {"type":"entities","title":"Christmas","show_header_toggle":false,"entities":[{"entity":"input_boolean.christmas"}]},
+                {"type":"entities","title":"Day night","entities":[{"entity":"input_boolean.day_night"}]},
+                {"type":"entities","title":"Holiday","entities":[{"entity":"input_boolean.holiday_radio"}]}
+            ]},{"path":"other"}]}
             """)!.AsObject();
 
-        SettingsSync.MergeSettingsView(config, "settings", "Settings", Sections);
+        Merge(config, Kids, Holiday, Christmas, DayNight);
 
-        var view = config["views"]![0]!.AsObject();
-        Assert.Equal("x", (string?)view["theme"]);
-        Assert.Null(view["badges"]);
-        Assert.Equal(["Night brightness", "Kids"], CardTitles(view));
-        Assert.Equal("input_number.night_brightness_hal", (string?)view["cards"]![0]!["entities"]![0]!["entity"]);
+        Assert.Equal(["settings", "settings-day-night", "settings-holiday", "other"], Paths(config));
+        var start = config["views"]![0]!;
+        Assert.Equal("x", (string?)start["theme"]);
+        Assert.Null(start["badges"]);
+        Assert.Equal(["Day night", "Holiday"], Names(Buttons(config)));
+        Assert.Equal(["input_boolean.christmas", "input_boolean.kids_alarm", "input_datetime.beddenalarmkids"], Entities(start["cards"]![1]!));
     }
 
     [Fact]
-    public void MergeSettingsView_FromSectionsLayout_KeepsOrderAndBecomesMasonry()
+    public void MergeSettingsViews_RunAgain_KeepsButtonOrder_RemovesOldPages()
     {
-        var config = JsonNode.Parse("""
-            {"views":[{"path":"settings","type":"sections","sections":[
-                {"type":"grid","cards":[{"type":"entities","title":"Night brightness","entities":[]}]},
-                {"type":"grid","cards":[{"type":"heading","heading":"Kids"},{"type":"entities","entities":[]}]},
-                {"type":"grid","cards":[{"type":"markdown","content":"no heading"}]},
-                {"type":"grid"}
-            ]}]}
-            """)!.AsObject();
+        var config = Merge(new JsonObject(), Holiday, DayNight);
+        var buttons = Buttons(config);
+        var holiday = buttons[0]!;
+        buttons.RemoveAt(0);
+        buttons.Add(holiday);
 
-        SettingsSync.MergeSettingsView(config, "settings", "Settings", Sections);
+        Merge(config, Holiday, DayNight);
 
-        var view = config["views"]![0]!.AsObject();
-        Assert.Equal("masonry", (string?)view["type"]);
-        Assert.Null(view["sections"]);
-        Assert.Equal(["Night brightness", "Kids"], CardTitles(view));
-    }
+        Assert.Equal(["Day night", "Holiday"], Names(Buttons(config)));
+        Assert.Equal(["settings", "settings-day-night", "settings-holiday"], Paths(config));
 
-    [Fact]
-    public void MergeSettingsView_EmptyDashboard_RunTwice()
-    {
-        var empty = new JsonObject();
-        SettingsSync.MergeSettingsView(empty, "settings", "Settings", Sections);
-        SettingsSync.MergeSettingsView(empty, "settings", "Settings", Sections);
+        Merge(config, Holiday);
 
-        Assert.Equal(["Kids", "Night brightness"], CardTitles(empty["views"]![0]!.AsObject()));
+        Assert.Equal(["settings", "settings-holiday"], Paths(config));
     }
 }

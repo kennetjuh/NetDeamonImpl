@@ -20,7 +20,7 @@ public class WasHal : AreaBase
         lightControl.AddMaxWhiteLight(light);
 
         SubscribeToButtons(ButtonAreas.Washal);
-        SubscribeToHouseMotion();        
+        SubscribeToHouseMotion([light]);        
     }
 
     public override void ButtonPressed(ButtonEvent buttonEvent)

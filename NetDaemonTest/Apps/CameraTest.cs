@@ -1,4 +1,7 @@
-﻿using Moq;
+﻿using NetDaemonInterface.Models;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using NetDaemon.HassModel.Entities;
 using NetDaemonImpl.apps;
 using NetDaemonInterface;
@@ -220,12 +223,15 @@ public class CameraTest : TestBase
         FrigateClientMock.Verify(x => x.MarkReviewedWithLoginAsync(detectionId), Times.Once);
     }
 
-    [Fact]
-    public void Camera_FrigateReview_HouseNotAwake_DoesNotMarkReviewed()
+    [Theory]
+    [InlineData(HouseStateEnum.Away, true)]
+    [InlineData(HouseStateEnum.Awake, false)]
+    public void Camera_FrigateReview_NotAwakeOrAutoReviewOff_DoesNotMarkReviewed(HouseStateEnum houseState, bool autoReview)
     {
         // Arrange
         ResetAllMocks();
-        HaMock.TriggerStateChange(Entities.InputText.Housestate, HouseStateEnum.Away.ToString());
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, houseState.ToString());
+        SetToggle(Settings.Camera.AutoReview, autoReview);
 
         var triggerSubject = new System.Reactive.Subjects.Subject<FrigateTriggerMessage?>();
         TriggerManagerMock
@@ -250,5 +256,63 @@ public class CameraTest : TestBase
         // Assert - no MarkReviewed calls should have been made
         FrigateClientMock.Verify(x => x.MarkReviewedAsync(It.IsAny<string>()), Times.Never);
         FrigateClientMock.Verify(x => x.MarkReviewedWithLoginAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public void Camera_Start_ConnectsToConfiguredCameraAndListensToFrigateReviews()
+    {
+        // Arrange
+        ResetAllMocks();
+        Context.GetRequiredService<IOptions<ThinginoSettings>>().Value.Voordeur = "camera";
+        TriggerManagerMock.Invocations.Clear();
+
+        // Act
+        var app = Context.GetApp<Camera>();
+
+        // Assert
+        ThinginoClientMock.Verify(x => x.Connect("camera"), Times.Once);
+        ThinginoClientMock.Verify(x => x.StopAndReset("camera"), Times.Once);
+        var trigger = System.Text.Json.JsonSerializer.SerializeToElement(Assert.Single(TriggerManagerMock.Invocations).Arguments[0]);
+        Assert.Equal("mqtt", trigger.GetProperty("platform").GetString());
+        Assert.Equal("frigate/reviews", trigger.GetProperty("topic").GetString());
+    }
+
+    [Fact]
+    public void Camera_DeurbelOnAgainAfterExactlyOneSecond_NotifiesTwice()
+    {
+        // Arrange
+        ResetAllMocks();
+        ThinginoClientMock.Setup(x => x.Deurbel(It.IsAny<string>()));
+        FrigateClientMock.Setup(x => x.SaveLatestImageAsync("deurbel.png")).Returns(Task.CompletedTask);
+        NotifyMock.Setup(x => x.NotifyGsmKenDeurbel("/local/deurbel.png"));
+        HaMock.Setup(x => x.CallService("light", "turn_off", It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        var app = Context.GetApp<Camera>();
+
+        // Act
+        HaMock.TriggerStateChange(Entities.Light.Deurbel, "on");
+        HaMock.TriggerStateChange(Entities.Light.Deurbel, "off");
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+        HaMock.TriggerStateChange(Entities.Light.Deurbel, "on");
+
+        // Assert
+        NotifyMock.Verify(x => x.NotifyGsmKenDeurbel("/local/deurbel.png"), Times.Exactly(2));
+    }
+
+    [Fact]
+    public void Camera_DeurbelOn_NotificationOff_BellStillRings()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetToggle(Settings.Notifications.Doorbell, false);
+        ThinginoClientMock.Setup(x => x.Deurbel(It.IsAny<string>()));
+        FrigateClientMock.Setup(x => x.SaveLatestImageAsync("deurbel.png")).Returns(Task.CompletedTask);
+        var app = Context.GetApp<Camera>();
+
+        // Act
+        HaMock.TriggerStateChange(Entities.Light.Deurbel, "on");
+
+        // Assert
+        ThinginoClientMock.Verify(x => x.Deurbel(It.IsAny<string>()), Times.Once);
+        NotifyMock.Verify(x => x.NotifyGsmKenDeurbel(It.IsAny<string>()), Times.Never);
     }
 }

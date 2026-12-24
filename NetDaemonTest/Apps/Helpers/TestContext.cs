@@ -53,6 +53,13 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<HouseApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HouseApp>>>().Object);
 
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<AwayHeatingApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<AwayHeatingApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HolidayApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HolidayApp>>>().Object);
+        // Every random time is exactly in the middle of its range
+        _serviceCollection.AddSingleton<Random>(new MiddleRandom());
+
         _serviceCollection.AddSingleton(_ => new Mock<IDelayProvider>(MockBehavior.Strict));
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<IDelayProvider>>().Object);
 
@@ -105,6 +112,8 @@ public class TestContext : IServiceProvider
 
         _serviceCollection.AddSingleton(Options.Create(new ThinginoSettings()));
 
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<ScootmobielApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<ScootmobielApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<AlarmApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<AlarmApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<IAlarmImageCreator>(MockBehavior.Strict));
@@ -112,6 +121,8 @@ public class TestContext : IServiceProvider
 
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<Camera>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<Camera>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<CameraActionsApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<CameraActionsApp>>>().Object);
 
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Badkamer>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Badkamer>>>().Object);
@@ -145,4 +156,9 @@ public class TestContext : IServiceProvider
 
     public Entities Entities => this.GetRequiredService<Entities>();
     public HaContextMock HaMock => this.GetRequiredService<HaContextMock>();
+}
+
+public class MiddleRandom : Random
+{
+    public override double NextDouble() => 0.5;
 }

@@ -36,7 +36,11 @@ namespace NetDaemonImpl.Modules
         private readonly ThinginoSettings _settings;
         private readonly ILogger<SshCommandRunner> _logger;
         private readonly ConcurrentDictionary<string, SshClient> _connections = new();
-        private readonly object _connectionLock = new();
+        // One lock per host: connecting to an offline camera must not delay the others, for example the doorbell
+        private readonly ConcurrentDictionary<string, object> _locks = new();
+
+        private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(60);
         private bool _disposed;
 
         public SshCommandRunner(IOptions<ThinginoSettings> options, ILogger<SshCommandRunner> logger)
@@ -52,13 +56,16 @@ namespace NetDaemonImpl.Modules
 
         public SshResult Run(string host, string command)
         {
-            var result = GetOrCreateConnection(host).RunCommand(command);
-            return new SshResult(result.ExitStatus ?? -1, result.Error);
+            using var sshCommand = GetOrCreateConnection(host).CreateCommand(command);
+            // Without a timeout a camera that hangs would block forever
+            sshCommand.CommandTimeout = CommandTimeout;
+            sshCommand.Execute();
+            return new SshResult(sshCommand.ExitStatus ?? -1, sshCommand.Error);
         }
 
         public void Reset(string host)
         {
-            lock (_connectionLock)
+            lock (_locks.GetOrAdd(host, _ => new object()))
             {
                 if (_connections.TryRemove(host, out var client))
                 {
@@ -69,7 +76,7 @@ namespace NetDaemonImpl.Modules
 
         private SshClient GetOrCreateConnection(string host)
         {
-            lock (_connectionLock)
+            lock (_locks.GetOrAdd(host, _ => new object()))
             {
                 if (_connections.TryGetValue(host, out var existing) && existing.IsConnected)
                 {
@@ -78,6 +85,7 @@ namespace NetDaemonImpl.Modules
 
                 existing?.Dispose();
                 var client = new SshClient(host, _settings.Username ?? "root", _settings.Password ?? string.Empty);
+                client.ConnectionInfo.Timeout = ConnectTimeout;
                 client.KeepAliveInterval = TimeSpan.FromSeconds(30);
                 client.Connect();
                 _connections[host] = client;

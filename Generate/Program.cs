@@ -96,9 +96,9 @@ internal static class Program
         }
 
         var config = JsonNode.Parse((await ha.CommandAsync("lovelace/config", new Dictionary<string, object?> { ["url_path"] = SettingsDashboard })).GetRawText())!.AsObject();
-        SettingsSync.MergeSettingsView(config, SettingsViewPath, "Settings", sections);
+        SettingsSync.MergeSettingsViews(config, SettingsDashboard, SettingsViewPath, "Settings", sections);
         await ha.CommandAsync("lovelace/config/save", new Dictionary<string, object?> { ["url_path"] = SettingsDashboard, ["config"] = config });
-        Console.WriteLine($"   Dashboard {SettingsDashboard}/{SettingsViewPath}: {sections.Count} cards");
+        Console.WriteLine($"   Dashboard {SettingsDashboard}/{SettingsViewPath}: {sections.Count} sections");
     }
 
     private static async Task<string> EnsureLabelAsync(HaConnection ha)

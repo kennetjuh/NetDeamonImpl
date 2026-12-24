@@ -9,6 +9,13 @@ namespace NetDaemonTest.Apps.Helpers;
 public class TestBase
 {
     public TestContext Context = new();
+    private readonly ToggleDefaults _toggles = new();
+
+    public TestBase() => _toggles.Apply(SettingsProviderMock);
+
+    /// <summary>Changes a behaviour toggle, before or after the app starts. Call it after ResetAllMocks.</summary>
+    protected void SetToggle(ToggleSetting toggle, bool value) => _toggles.Set(toggle, value);
+
     public Entities Entities => Context.GetRequiredService<Entities>();
     public HaContextMock HaMock => Context.GetRequiredService<HaContextMock>();
     public TestScheduler Scheduler => Context.GetRequiredService<TestScheduler>();
@@ -51,6 +58,7 @@ public class TestBase
         NotifyMock.Reset();
         HouseNotificationImageCreatorMock.Reset();
         SettingsProviderMock.Reset();
+        _toggles.Apply(SettingsProviderMock);
         DayNightEventsMock.Reset();
         DeconzButtonEventsMock.Reset();
         HouseStateEventsMock.Reset();

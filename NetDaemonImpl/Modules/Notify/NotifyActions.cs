@@ -24,6 +24,12 @@ namespace NetDaemonImpl.Modules.Notify
                 new NotifyAction(NotifyActionEnum.UriDashboard, "Dashboard", "/lovelace-lampen/navigate"),
                 new NotifyAction(NotifyActionEnum.AlarmDisarm, "Disarm"),
                 new NotifyAction(NotifyActionEnum.UriAlarmDashboard, "Dashboard", "/dashboard-alarm/alarm"),
+                new NotifyAction(NotifyActionEnum.HeatingAway, "Away mode"),
+                new NotifyAction(NotifyActionEnum.Heating17, "17°"),
+                new NotifyAction(NotifyActionEnum.Heating18, "18°"),
+                new NotifyAction(NotifyActionEnum.HeatingVakantie, "Vakantie"),
+                new NotifyAction(NotifyActionEnum.HeatingKidsWeek, "Kids week"),
+                new NotifyAction(NotifyActionEnum.HeatingKantoorWeek, "Kantoor week"),
                 new NotifyAction(NotifyActionEnum.AnswerCall, "Answer Call", async ()=>await thinginoClient.AnswerDeurbelAsync(settings?.Voordeur!)),
             };
             var voordeurUrl = frigateOptions.Value.VoordeurUrl;

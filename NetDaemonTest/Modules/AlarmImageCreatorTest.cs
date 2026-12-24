@@ -95,4 +95,17 @@ public class AlarmImageCreatorTest : IDisposable
         Assert.Null(path);
         Assert.False(File.Exists(Path.Combine(folder, "alarm.jpg")));
     }
+
+    [Fact]
+    public void Combine_GapBetweenTheImagesIsBlack()
+    {
+        // Act
+        using var bitmap = SKBitmap.Decode(AlarmImageCreator.Combine([Jpeg(1280, 720, SKColors.White), Jpeg(1280, 720, SKColors.White)]));
+
+        // Assert - images from 0 to 960 and from 968 to 1928
+        Assert.InRange(bitmap.GetPixel(964, 270).Green, 0, 60);
+        Assert.InRange(bitmap.GetPixel(950, 270).Green, 200, 255);
+        Assert.InRange(bitmap.GetPixel(978, 270).Green, 200, 255);
+        Assert.InRange(bitmap.GetPixel(1920, 270).Green, 200, 255);
+    }
 }
