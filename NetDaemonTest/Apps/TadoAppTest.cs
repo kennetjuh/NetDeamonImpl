@@ -1,0 +1,259 @@
+using Moq;
+using NetDaemon.HassModel.Entities;
+using NetDaemonImpl.apps;
+using NetDaemonInterface;
+using NetDaemonTest.Apps.Helpers;
+using System;
+using System.Linq;
+using System.Reactive.Subjects;
+using Xunit;
+
+namespace NetDaemonTest.Apps;
+
+public class TadoAppTest : TestBase
+{
+    private const string TadoMode = "select.keuken_schedule_mode";
+    private const string NextChange = "sensor.keuken_next_schedule_change";
+    private const string Thermostat = "climate.tado_smart_thermostat_ru3248113920";
+    private readonly Subject<string> _settingChanges = new();
+    private string _helper = "Vakantie";
+
+    private void Setup(string? tadoType, string helper)
+    {
+        ResetAllMocks();
+        _helper = helper;
+        if (tadoType is not null)
+        {
+            HaMock.Object.TriggerStateChange(TadoMode, tadoType);
+        }
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.TadoSchedule)).Returns(() => _helper);
+        SettingsProviderMock.Setup(x => x.Changes(Settings.Heating.TadoSchedule)).Returns(_settingChanges);
+        // Setting the helper or tado's select changes their state, as Home Assistant does.
+        HaMock.Setup(x => x.CallService("input_select", "select_option", It.IsAny<ServiceTarget>(), It.IsAny<InputSelectSelectOptionParameters>()))
+            .Callback<string, string, ServiceTarget?, object?>((_, _, _, data) =>
+            {
+                _helper = (string)((InputSelectSelectOptionParameters)data!).Option!;
+                _settingChanges.OnNext(_helper);
+            });
+        HaMock.Setup(x => x.CallService("button", "press", It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        HaMock.Setup(x => x.CallService("select", "select_option", It.IsAny<ServiceTarget>(), It.IsAny<SelectSelectOptionParameters>()))
+            .Callback<string, string, ServiceTarget?, object?>((_, _, target, data) =>
+                HaMock.Object.TriggerStateChange(target!.EntityIds!.Single(), (string)((SelectSelectOptionParameters)data!).Option!));
+    }
+
+    private void VerifyHelperSet(string name, Times times) =>
+        HaMock.Verify(x => x.CallService("input_select", "select_option",
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_select.tado_schedule"),
+            It.Is<InputSelectSelectOptionParameters>(p => (string)p.Option! == name)), times);
+
+    private void VerifyTadoSet(string tadoType, Times times) =>
+        HaMock.Verify(x => x.CallService("select", "select_option",
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == TadoMode),
+            It.Is<SelectSelectOptionParameters>(p => (string)p.Option! == tadoType)), times);
+
+    private void VerifyTadoNeverSet() =>
+        HaMock.Verify(x => x.CallService("select", "select_option", It.IsAny<ServiceTarget>(), It.IsAny<SelectSelectOptionParameters>()), Times.Never);
+
+    [Fact]
+    public void Names_CoverAllOptionsOfTheSetting()
+    {
+        Assert.Equal(Settings.Heating.TadoSchedule.Options.Order(), TadoApp.TadoTypes.Keys.Order());
+        Assert.Equal(["one_day", "seven_day", "three_day"], TadoApp.TadoTypes.Values.Order());
+    }
+
+    [Fact]
+    public void Start_DropdownFollowsTado_TadoUnchanged()
+    {
+        Setup("seven_day", helper: "Vakantie");
+
+        Context.GetApp<TadoApp>();
+
+        VerifyHelperSet("Kantoor week", Times.Once());
+        Assert.Equal("Kantoor week", _helper);
+        VerifyTadoNeverSet();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("unknown")]
+    [InlineData("mixed")]
+    public void Start_TadoUnknown_NothingChanged(string? tadoType)
+    {
+        Setup(tadoType, helper: "Kids week");
+
+        Context.GetApp<TadoApp>();
+
+        VerifyHelperSet("Vakantie", Times.Never());
+        VerifyHelperSet("Kantoor week", Times.Never());
+        VerifyTadoNeverSet();
+        Assert.Equal("Kids week", _helper);
+    }
+
+    [Fact]
+    public void Start_AlreadyInStep_NothingChanged()
+    {
+        Setup("one_day", helper: "Vakantie");
+
+        Context.GetApp<TadoApp>();
+
+        HaMock.Verify(x => x.CallService(It.IsAny<string>(), "select_option", It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("Vakantie", "one_day")]
+    [InlineData("Kids week", "three_day")]
+    [InlineData("Kantoor week", "seven_day")]
+    public void ChooseName_SetsTadoType_Once(string name, string tadoType)
+    {
+        var start = tadoType == "one_day" ? "seven_day" : "one_day";
+        Setup(start, helper: start == "one_day" ? "Vakantie" : "Kantoor week");
+        Context.GetApp<TadoApp>();
+
+        _helper = name;
+        _settingChanges.OnNext(name);
+
+        VerifyTadoSet(tadoType, Times.Once());
+        Assert.Equal(tadoType, HaMock.Object.GetState(TadoMode)!.State);
+        Assert.Equal(name, _helper);
+    }
+
+    [Fact]
+    public void ChooseName_TadoAlreadyThere_NotSentAgain()
+    {
+        Setup("three_day", helper: "Kids week");
+        Context.GetApp<TadoApp>();
+
+        _settingChanges.OnNext("Kids week");
+        _settingChanges.OnNext("Not a schedule");
+
+        VerifyTadoNeverSet();
+    }
+
+    [Fact]
+    public void TadoChangedInApp_DropdownFollows_TadoNotSetBack()
+    {
+        Setup("one_day", helper: "Vakantie");
+        Context.GetApp<TadoApp>();
+
+        HaMock.Object.TriggerStateChange(TadoMode, "three_day");
+
+        VerifyHelperSet("Kids week", Times.Once());
+        Assert.Equal("Kids week", _helper);
+        VerifyTadoNeverSet();
+    }
+
+    [Fact]
+    public void TadoUnavailable_DropdownKept()
+    {
+        Setup("one_day", helper: "Vakantie");
+        Context.GetApp<TadoApp>();
+
+        HaMock.Object.TriggerStateChange(TadoMode, "unavailable");
+
+        HaMock.Verify(x => x.CallService("input_select", "select_option", It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
+        Assert.Equal("Vakantie", _helper);
+    }
+
+    [Fact]
+    public void TadoEntityRemoved_DropdownKept()
+    {
+        Setup("one_day", helper: "Vakantie");
+        Context.GetApp<TadoApp>();
+
+        HaMock.Object.StateAllChangeSubject.OnNext(new StateChange(new Entity(HaMock.Object, TadoMode), new EntityState { State = "one_day" }, null));
+
+        HaMock.Verify(x => x.CallService(It.IsAny<string>(), "select_option", It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
+        Assert.Equal("Vakantie", _helper);
+    }
+
+    [Fact]
+    public void Dispose_StopsFollowing()
+    {
+        Setup("one_day", helper: "Vakantie");
+        var app = Context.GetApp<TadoApp>();
+
+        app.Dispose();
+        HaMock.Object.TriggerStateChange(TadoMode, "seven_day");
+        _settingChanges.OnNext("Kids week");
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+
+        HaMock.Verify(x => x.CallService(It.IsAny<string>(), "select_option", It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
+        VerifyPlansFetched(Times.Never());
+    }
+    private void VerifyPlansFetched(Times times) =>
+        HaMock.Verify(x => x.CallService("button", "press",
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "button.tado_home_refresh_all_zone_plans"), It.IsAny<object>()), times);
+
+    private string InHours(double hours) => Scheduler.Now.AddHours(hours).ToString("O");
+
+    [Fact]
+    public void Start_NextSwitchPointUnknown_FetchedOnceAfterAMinute()
+    {
+        Setup("one_day", helper: "Vakantie");
+        Context.GetApp<TadoApp>();
+
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(59).Ticks);
+        VerifyPlansFetched(Times.Never());
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+        VerifyPlansFetched(Times.Once());
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
+        VerifyPlansFetched(Times.Once());
+    }
+
+    [Fact]
+    public void Start_NextSwitchPointPast_Fetched()
+    {
+        Setup("one_day", helper: "Vakantie");
+        HaMock.Object.TriggerStateChange(NextChange, InHours(-1));
+        Context.GetApp<TadoApp>();
+
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
+
+        VerifyPlansFetched(Times.Once());
+    }
+
+    [Fact]
+    public void SwitchPoint_FetchedOneMinuteAfterAndAMinuteQuiet()
+    {
+        Setup("one_day", helper: "Vakantie");
+        HaMock.Object.TriggerStateChange(NextChange, InHours(2));
+        Context.GetApp<TadoApp>();
+
+        Scheduler.AdvanceBy(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(1)).Ticks);
+        VerifyPlansFetched(Times.Never());
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
+        VerifyPlansFetched(Times.Once());
+    }
+
+    [Fact]
+    public void SwitchPointMoved_OnlyNewOneFetched()
+    {
+        Setup("one_day", helper: "Vakantie");
+        HaMock.Object.TriggerStateChange(NextChange, InHours(2));
+        Context.GetApp<TadoApp>();
+
+        HaMock.Object.TriggerStateChange(NextChange, InHours(5));
+        Scheduler.AdvanceBy(TimeSpan.FromHours(4).Ticks);
+        VerifyPlansFetched(Times.Never());
+        Scheduler.AdvanceBy(TimeSpan.FromHours(1).Add(TimeSpan.FromMinutes(2)).Ticks);
+        VerifyPlansFetched(Times.Once());
+    }
+
+    [Fact]
+    public void SetpointAndScheduleTypeChanges_OneFetch()
+    {
+        Setup("one_day", helper: "Vakantie");
+        HaMock.Object.TriggerStateChange(NextChange, InHours(5));
+        HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 15.0 });
+        Context.GetApp<TadoApp>();
+
+        HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 15.0 });
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(2).Ticks);
+        VerifyPlansFetched(Times.Never());
+
+        HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 19.0 });
+        HaMock.Object.TriggerStateChange(TadoMode, "three_day");
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(2).Ticks);
+        VerifyPlansFetched(Times.Once());
+    }
+}
