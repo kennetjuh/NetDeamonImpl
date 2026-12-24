@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<LangVersion>default</LangVersion>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Remove="TestResults\**" />
+		<EmbeddedResource Remove="TestResults\**" />
+		<None Remove="TestResults\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.TestHost" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Reactive.Testing" Version="7.0.0" />
+		<PackageReference Include="PrivateObjectExtensions" Version="1.5.0" />
+		<PackageReference Include="System.Reactive" Version="7.0.0" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+		<PackageReference Include="Moq" Version="4.21.0" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+		<PackageReference Include="coverlet.collector" Version="10.1.1">
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+		<PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\NetDaemonImpl\NetDaemonImpl.csproj" />
+	  <ProjectReference Include="..\NetDaemonInterface\NetDaemonInterface.csproj" />
+	  <ProjectReference Include="..\Generate\Generate.csproj" />
+	</ItemGroup>
+
+
+</Project>

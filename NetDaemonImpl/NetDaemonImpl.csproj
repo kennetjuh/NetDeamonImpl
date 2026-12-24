@@ -1,0 +1,95 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+		<LangVersion>default</LangVersion>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Update="appsettings.json">
+			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+	<ItemGroup>
+		<None Include="apps\**\*.yaml" CopyToPublishDirectory="Always" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="NetDaemonInterface\**" />
+		<Compile Remove="NetDaemonTest\**" />
+		<Compile Remove="tests\**" />
+		<EmbeddedResource Remove="NetDaemonInterface\**" />
+		<EmbeddedResource Remove="NetDaemonTest\**" />
+		<None Remove="NetDaemonInterface\**" />
+		<None Remove="NetDaemonTest\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="HomeAssistantGenerated.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Remove="Resources\arial.ttf" />
+		<None Remove="Resources\arialbd.ttf" />
+		<None Remove="Resources\arialbi.ttf" />
+		<None Remove="Resources\ariali.ttf" />
+		<None Remove="Resources\ARIALN.TTF" />
+		<None Remove="Resources\ARIALNB.TTF" />
+		<None Remove="Resources\ARIALNBI.TTF" />
+		<None Remove="Resources\ARIALNI.TTF" />
+		<None Remove="Resources\ariblk.ttf" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Content Include="..\appsettings.json" Link="appsettings.json">
+			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</Content>
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Resources\arial.ttf" />
+		<EmbeddedResource Include="Resources\arialbd.ttf" />
+		<EmbeddedResource Include="Resources\arialbi.ttf" />
+		<EmbeddedResource Include="Resources\ariali.ttf" />
+		<EmbeddedResource Include="Resources\ARIALN.TTF" />
+		<EmbeddedResource Include="Resources\ARIALNB.TTF" />
+		<EmbeddedResource Include="Resources\ARIALNBI.TTF" />
+		<EmbeddedResource Include="Resources\ARIALNI.TTF" />
+		<EmbeddedResource Include="Resources\ariblk.ttf" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="NetDaemon.AppModel" Version="26.48.1" />
+		<PackageReference Include="NetDaemon.Runtime" Version="26.48.1" />
+		<PackageReference Include="NetDaemon.HassModel" Version="26.48.1" />
+		<PackageReference Include="NetDaemon.Client" Version="26.48.1" />
+		<PackageReference Include="NetDaemon.Extensions.Scheduling" Version="26.48.1" />
+		<PackageReference Include="NetDaemon.Extensions.Logging" Version="26.48.1" />
+		<PackageReference Include="NetDaemon.Extensions.Tts" Version="26.48.1" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+		<PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
+		<PackageReference Include="SkiaSharp" Version="4.159.0" />
+		<PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+		<PackageReference Include="SSH.NET" Version="2026.0.1" />
+		<PackageReference Include="System.Reactive" Version="7.0.0" />
+	</ItemGroup>
+	<ItemGroup>
+	  <ProjectReference Include="..\NetDaemonInterface\NetDaemonInterface.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<Compile Update="Resource.Designer.cs">
+			<DesignTime>True</DesignTime>
+			<AutoGen>True</AutoGen>
+			<DependentUpon>Resource.resx</DependentUpon>
+		</Compile>
+	</ItemGroup>
+	<ItemGroup>
+		<EmbeddedResource Update="Resource.resx">
+			<Generator>ResXFileCodeGenerator</Generator>
+			<LastGenOutput>Resource.Designer.cs</LastGenOutput>
+		</EmbeddedResource>
+	</ItemGroup>
+
+
+</Project>
