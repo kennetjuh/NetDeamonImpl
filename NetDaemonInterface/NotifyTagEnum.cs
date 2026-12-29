@@ -11,4 +11,10 @@ public enum NotifyTagEnum
     Doorbell,
     Alarm,
     Heating,
+    Waste,
+    Vacuum,
+    VacuumError,
+    Printer,
+    PrinterError,
+    PrinterOffline,
 }

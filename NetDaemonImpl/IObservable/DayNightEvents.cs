@@ -36,10 +36,10 @@ namespace NetDaemonImpl.IObservable
             entities.Sensor.SensorLux2.StateChanges()
                 .Subscribe(x => CheckDayNight());
 
-            settingsProvider.Changes(Settings.DayNight.NightElevation)
-                .Merge(settingsProvider.Changes(Settings.DayNight.NightLux))
-                .Merge(settingsProvider.Changes(Settings.DayNight.DayElevation))
-                .Merge(settingsProvider.Changes(Settings.DayNight.DayLux))
+            settingsProvider.Changes(Settings.DayAndNight.NightSunBelow)
+                .Merge(settingsProvider.Changes(Settings.DayAndNight.NightLightBelow))
+                .Merge(settingsProvider.Changes(Settings.DayAndNight.DaySunAbove))
+                .Merge(settingsProvider.Changes(Settings.DayAndNight.DayLightAbove))
                 .Subscribe(x => CheckDayNight());
 
             houseStateEvents.Event.Subscribe(x =>
@@ -48,7 +48,7 @@ namespace NetDaemonImpl.IObservable
             });
 
             // A change by hand in Home Assistant (the Day night dropdown) overrides the automatic state at once.
-            entities.InputSelect.DayNight.StateChanges()
+            entities.InputSelect.DayOrNight.StateChanges()
                 .Subscribe(x => ManualChange(x.New?.State));
 
             CheckDayNight();
@@ -63,14 +63,14 @@ namespace NetDaemonImpl.IObservable
                 var lux = luxBasedBrightness.GetLux();
                 var current = Helper.GetDayNightState(entities);
 
-                if (current == DayNightEnum.Day && isRising == false && elevation < settingsProvider.Get(Settings.DayNight.NightElevation) && lux < settingsProvider.Get(Settings.DayNight.NightLux))
+                if (current == DayNightEnum.Day && isRising == false && elevation < settingsProvider.Get(Settings.DayAndNight.NightSunBelow) && lux < settingsProvider.Get(Settings.DayAndNight.NightLightBelow))
                 {
                     Store(DayNightEnum.Night);
                     _subject.OnNext(new(DayNightEnum.Night));
                     logger.LogInformation($"DayNight changed to Night. Elevation: {elevation}, Lux: {lux}");
 
                 }
-                else if (current == DayNightEnum.Night && isRising == true && elevation > settingsProvider.Get(Settings.DayNight.DayElevation) && lux > settingsProvider.Get(Settings.DayNight.DayLux))
+                else if (current == DayNightEnum.Night && isRising == true && elevation > settingsProvider.Get(Settings.DayAndNight.DaySunAbove) && lux > settingsProvider.Get(Settings.DayAndNight.DayLightAbove))
                 {
                     Store(DayNightEnum.Day);
                     _subject.OnNext(new(DayNightEnum.Day));
@@ -86,7 +86,7 @@ namespace NetDaemonImpl.IObservable
         private void Store(DayNightEnum state)
         {
             _known = state;
-            entities.InputSelect.DayNight.CallService("select_option", new InputSelectSelectOptionParameters { Option = state.ToString() });
+            entities.InputSelect.DayOrNight.CallService("select_option", new InputSelectSelectOptionParameters { Option = state.ToString() });
         }
 
         private void ManualChange(string? value)

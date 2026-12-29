@@ -4,6 +4,7 @@ using NetDaemon.HassModel.Entities;
 using NetDaemonImpl.Modules;
 using NetDaemonInterface;
 using NetDaemonInterface.Enums;
+using NetDaemonTest.Apps.Helpers;
 using NetDaemonTest.TestLights;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,11 +23,14 @@ public class LightControlTest : HaContextTestBase
 
     private readonly Mock<ILuxBasedBrightness> luxMock = new(MockBehavior.Strict);
     private readonly Mock<ILogger<LightControl>> loggerMock = new();
+    private readonly Mock<ISettingsProvider> settingsMock = new(MockBehavior.Strict);
+    private readonly BrightnessDefaults brightness = new();
     private readonly LightControl sut;
 
     public LightControlTest()
     {
-        sut = new LightControl(haContextMock.Object, luxMock.Object, loggerMock.Object);
+        sut = new LightControl(haContextMock.Object, luxMock.Object, settingsMock.Object, loggerMock.Object);
+        brightness.Apply(settingsMock);
     }
 
     private TestLightColorTemp ColorTempLight(string state, double? brightness = null, double? colorTemp = null) => new(haContextMock.Object, LightId)
@@ -297,6 +301,21 @@ public class LightControlTest : HaContextTestBase
             haContextMock.Invocations.Clear();
             AssertTurnedOn(Press(luxBased, ButtonEventType.LongPress, ColorTempLight(state, current)), expected, Warm);
         }
+    }
+
+    [Theory]
+    [InlineData(ButtonEventType.Double, "off", 12)]
+    [InlineData(ButtonEventType.LongPress, "off", 34)]
+    [InlineData(ButtonEventType.Double, "on", 105)]
+    [InlineData(ButtonEventType.LongPress, "on", 93)]
+    public void DoubleAndLongPress_UseTheSettings(ButtonEventType press, string state, int expected)
+    {
+        brightness.Set(Settings.BrightnessButtonPresses.DoubleWhenOff, 12);
+        brightness.Set(Settings.BrightnessButtonPresses.LongWhenOff, 34);
+        brightness.Set(Settings.BrightnessButtonPresses.DoubleStepUp, 5);
+        brightness.Set(Settings.BrightnessButtonPresses.LongStepDown, 7);
+
+        AssertTurnedOn(sut.ButtonDefault(press, ColorTempLight(state, 100)), expected, Warm);
     }
 
     [Theory]

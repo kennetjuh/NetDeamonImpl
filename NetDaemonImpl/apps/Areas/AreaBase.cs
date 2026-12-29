@@ -137,6 +137,10 @@ namespace NetDaemonImpl.apps.Areas
             });
         }
 
+        /// <summary>The default button behaviour. A single press turns the light on between dark and bright, by the daylight.</summary>
+        protected void ButtonByDaylight(ButtonEvent buttonEvent, LightEntity light, NumberSetting dark, NumberSetting bright) =>
+            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, _settingsProvider.Get(dark), _settingsProvider.Get(bright));
+
         protected void DefaultMotionDetected(List<LightEntity> lightEntities, NumberSetting brightnessSetting)
         {
             if (mode != AreaModeEnum.Manual)
@@ -145,8 +149,8 @@ namespace NetDaemonImpl.apps.Areas
             }
 
             //Only trigger on Motion when the Area is in idle
-            if (Helper.GetHouseState(_entities) == HouseStateEnum.Awake && Helper.GetDayNightState(_entities) == DayNightEnum.Night && mode == AreaModeEnum.Idle
-                && _settingsProvider.Get(Settings.Motion.Lights))
+            if (Helper.GetHouseState(_entities) == HouseStateEnum.Home && Helper.GetDayNightState(_entities) == DayNightEnum.Night && mode == AreaModeEnum.Idle
+                && _settingsProvider.Get(Settings.Motion.LightsIndoors))
             {
                 mode = AreaModeEnum.Motion;
                 var brightness = _settingsProvider.Get(brightnessSetting);
@@ -199,7 +203,7 @@ namespace NetDaemonImpl.apps.Areas
         /// <summary>Motion in the house. The lights are the ones that go off when the motion lights are turned off.</summary>
         protected void SubscribeToHouseMotion(List<LightEntity> lightEntities)
         {
-            SubscribeToSetting(Settings.Motion.Lights, on =>
+            SubscribeToSetting(Settings.Motion.LightsIndoors, on =>
             {
                 if (!on)
                 {

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetDaemonInterface;
 using System.Globalization;
 using System.Linq;
+using System.Reactive;
 
 namespace NetDaemonImpl.Modules
 {
@@ -22,6 +23,18 @@ namespace NetDaemonImpl.Modules
         public IObservable<TimeOnly> Changes(TimeSetting setting) => StateChanges(setting).Select(s => ParseTime(s, setting)).DistinctUntilChanged();
 
         public IObservable<string> Changes(SelectSetting setting) => StateChanges(setting).Select(s => ParseSelect(s, setting)).DistinctUntilChanged();
+
+        /// <summary>
+        /// The state is the time of the last press ("unknown" when never pressed). A restart of Home Assistant restores it
+        /// from nothing or "unavailable", which is not a press.
+        /// </summary>
+        public IObservable<Unit> Presses(ButtonSetting setting) =>
+            haContext.StateAllChanges()
+                .Where(x => x.Entity.EntityId == setting.EntityId
+                    && x.Old?.State is not (null or "unavailable")
+                    && x.New?.State is not (null or "unavailable" or "unknown")
+                    && x.Old.State != x.New.State)
+                .Select(_ => Unit.Default);
 
         private string? State(Setting setting) => haContext.GetState(setting.EntityId)?.State;
 

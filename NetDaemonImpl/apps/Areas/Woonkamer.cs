@@ -16,8 +16,6 @@ public class Woonkamer : AreaBase
     private readonly LightEntity nis;
     private readonly LightEntity printer;
     private readonly SwitchEntity kast;
-    private const double minBrightness = 1;
-    private const double maxBrightness = 255;
     private List<CoverEntity> GordijnEntities;
     private List<double> LastCoverPositions;
     private bool CoverMoving;
@@ -76,7 +74,7 @@ public class Woonkamer : AreaBase
     {
         if (buttonEvent.Button == ButtonAreas.Woonkamer._3dPrinter)
         {
-            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, printer, 150, 255);
+            ButtonByDaylight(buttonEvent, printer, Settings.BrightnessByDaylight.WoonkamerPrinthoekDark, Settings.BrightnessByDaylight.WoonkamerPrinthoekBright);
         }
         else if (buttonEvent.Button == ButtonAreas.Woonkamer.Gordijn)
         {
@@ -90,17 +88,18 @@ public class Woonkamer : AreaBase
             switch (buttonEvent.Event)
             {
                 case ButtonEventType.up_open:
-                    if (GetCoverPositions().Average() == 90)
+                    var open = _settingsProvider.Get(Settings.Curtains.PositionButtonUp);
+                    if (GetCoverPositions().Average() == open)
                     {
                         Move(100);
                     }
                     else
                     {
-                        Move(90);
+                        Move(open);
                     }
                     break;
                 case ButtonEventType.down_close:
-                    Move(25);
+                    Move(_settingsProvider.Get(Settings.Curtains.PositionButtonDown));
                     break;
                 default:
                     // because the release event is not stable we ignore it for now.
@@ -138,7 +137,7 @@ public class Woonkamer : AreaBase
             switch (buttonEvent.Event)
             {
                 case ButtonEventType.Single:
-                    lightControl.SetLight(nis, 100);
+                    lightControl.SetLight(nis, _settingsProvider.Get(Settings.BrightnessFixed.BankButtonNis));
                     _entities.Switch.PlugWoonkamerKast.TurnOn();
                     if ((_scheduler.Now.UtcDateTime - buttonEvent.previousEvent) > TimeSpan.FromSeconds(2))
                     {
@@ -147,8 +146,8 @@ public class Woonkamer : AreaBase
                     }
                     else
                     {
-                        lightControl.SetLight(bank, minBrightness);
-                        lightControl.SetLight(bureau, minBrightness);
+                        lightControl.SetLight(bank, _settingsProvider.Get(Settings.BrightnessFixed.BankButtonBankAndBureau));
+                        lightControl.SetLight(bureau, _settingsProvider.Get(Settings.BrightnessFixed.BankButtonBankAndBureau));
                     }
                     break;
                 case ButtonEventType.Double:
@@ -163,8 +162,8 @@ public class Woonkamer : AreaBase
         {
             _entities.Light.Printhoek.TurnOff();
 
-            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, bank, minBrightness, maxBrightness);
-            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, bureau, minBrightness, maxBrightness);
+            ButtonByDaylight(buttonEvent, bank, Settings.BrightnessByDaylight.WoonkamerBankAndBureauDark, Settings.BrightnessByDaylight.WoonkamerBankAndBureauBright);
+            ButtonByDaylight(buttonEvent, bureau, Settings.BrightnessByDaylight.WoonkamerBankAndBureauDark, Settings.BrightnessByDaylight.WoonkamerBankAndBureauBright);
         }
     }
 }

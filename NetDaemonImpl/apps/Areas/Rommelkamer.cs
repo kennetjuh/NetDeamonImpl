@@ -10,9 +10,6 @@ namespace NetDaemonImpl.apps.Areas
     {
         private readonly LightEntity light;
 
-        private const double minBrightness = 10;
-        private const double maxBrightness = 255;
-
         public Rommelkamer(IHaContext haContext, IScheduler scheduler, ILogger<Rommelkamer> logger,
             ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
             : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
@@ -24,7 +21,7 @@ namespace NetDaemonImpl.apps.Areas
 
         public override void ButtonPressed(ButtonEvent buttonEvent)
         {
-            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, minBrightness, maxBrightness);
+            ButtonByDaylight(buttonEvent, light, Settings.BrightnessByDaylight.RommelkamerDark, Settings.BrightnessByDaylight.RommelkamerBright);
         }
     }
 }

@@ -182,11 +182,11 @@ public class CameraTest : TestBase
     }
 
     [Fact]
-    public void Camera_FrigateReview_HouseAwake_MarksReviewed()
+    public void Camera_FrigateReview_HouseHome_MarksReviewed()
     {
         // Arrange
         ResetAllMocks();
-        HaMock.TriggerStateChange(Entities.InputText.Housestate, HouseStateEnum.Awake.ToString());
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, HouseStateEnum.Home.ToString());
 
         var reviewId = "review-123";
         var detectionId = "detection-456";
@@ -225,13 +225,13 @@ public class CameraTest : TestBase
 
     [Theory]
     [InlineData(HouseStateEnum.Away, true)]
-    [InlineData(HouseStateEnum.Awake, false)]
-    public void Camera_FrigateReview_NotAwakeOrAutoReviewOff_DoesNotMarkReviewed(HouseStateEnum houseState, bool autoReview)
+    [InlineData(HouseStateEnum.Home, false)]
+    public void Camera_FrigateReview_NotHomeOrAutoReviewOff_DoesNotMarkReviewed(HouseStateEnum houseState, bool autoReview)
     {
         // Arrange
         ResetAllMocks();
         HaMock.TriggerStateChange(Entities.InputText.Housestate, houseState.ToString());
-        SetToggle(Settings.Camera.AutoReview, autoReview);
+        SetToggle(Settings.Camera.MarkReviewedWhenHome, autoReview);
 
         var triggerSubject = new System.Reactive.Subjects.Subject<FrigateTriggerMessage?>();
         TriggerManagerMock
@@ -303,7 +303,7 @@ public class CameraTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        SetToggle(Settings.Notifications.Doorbell, false);
+        SetToggle(Settings.PhoneNotifications.Doorbell, false);
         ThinginoClientMock.Setup(x => x.Deurbel(It.IsAny<string>()));
         FrigateClientMock.Setup(x => x.SaveLatestImageAsync("deurbel.png")).Returns(Task.CompletedTask);
         var app = Context.GetApp<Camera>();

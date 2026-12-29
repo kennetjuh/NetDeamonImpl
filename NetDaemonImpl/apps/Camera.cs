@@ -90,7 +90,7 @@ namespace NetDaemonImpl.apps
                         logger.LogError(ex, "Error saving the latest doorbell image, notifying without image");
                         image = string.Empty;
                     }
-                    if (_settingsProvider.Get(Settings.Notifications.Doorbell))
+                    if (_settingsProvider.Get(Settings.PhoneNotifications.Doorbell))
                     {
                         notify.NotifyGsmKenDeurbel(image);
                     }
@@ -106,8 +106,8 @@ namespace NetDaemonImpl.apps
 
             frigate.Subscribe(async x =>
             {
-                // only mark as reviewed when house is awake.
-                if (Helper.GetHouseState(_entities) != HouseStateEnum.Awake || !_settingsProvider.Get(Settings.Camera.AutoReview))
+                // only mark as reviewed when the house state is Home.
+                if (Helper.GetHouseState(_entities) != HouseStateEnum.Home || !_settingsProvider.Get(Settings.Camera.MarkReviewedWhenHome))
                 {
                     return;
                 }

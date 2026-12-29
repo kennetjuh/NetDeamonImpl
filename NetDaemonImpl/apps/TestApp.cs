@@ -52,7 +52,7 @@ public class TestApp : MyNetDaemonBaseApp
         //houseNotificationImageCreator.AddConditionalImage(150, 30, 20, 20, Resource.Moon, ()=>Helper.GetDayNightState(_entities) == DayNightEnum.Night);
         //houseNotificationImageCreator.AddConditionalImage(150, 30, 20, 20, Resource.Sun, ()=>Helper.GetDayNightState(_entities) == DayNightEnum.Day);
         //houseNotificationImageCreator.AddConditionalImage(175, 30, 20, 20, Resource.Holiday, ()=>Helper.GetHouseState(_entities) == HouseStateEnum.Holiday);
-        //houseNotificationImageCreator.AddConditionalImage(175, 30, 20, 20, Resource.Awake, ()=>Helper.GetHouseState(_entities) == HouseStateEnum.Awake);
+        //houseNotificationImageCreator.AddConditionalImage(175, 30, 20, 20, Resource.Home, ()=>Helper.GetHouseState(_entities) == HouseStateEnum.Home);
         //houseNotificationImageCreator.AddConditionalImage(175, 30, 20, 20, Resource.Away, ()=>Helper.GetHouseState(_entities) == HouseStateEnum.Away);
         //houseNotificationImageCreator.AddConditionalImage(175, 30, 20, 20, Resource.Sleep, ()=>Helper.GetHouseState(_entities) == HouseStateEnum.Sleeping);
 

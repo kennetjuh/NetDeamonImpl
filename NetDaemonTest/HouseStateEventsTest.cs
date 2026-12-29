@@ -32,7 +32,7 @@ public class HouseStateEventsTest
     }
 
     [Fact]
-    public void SingleClick_HouseInkom_PublishesAwake()
+    public void SingleClick_HouseInkom_PublishesHome()
     {
         // Arrange
         HouseStateEvent? received = null;
@@ -43,7 +43,7 @@ public class HouseStateEventsTest
 
         // Assert
         Assert.NotNull(received);
-        Assert.Equal(HouseStateEnum.Awake, received.State);
+        Assert.Equal(HouseStateEnum.Home, received.State);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class HouseStateEventsTest
     {
         // Arrange
         var received = Collect();
-        var e = new HouseStateEvent(HouseStateEnum.Awake, new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue));
+        var e = new HouseStateEvent(HouseStateEnum.Home, new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue));
 
         // Act
         _houseStateEvents.Publish(e);
@@ -129,7 +129,7 @@ public class HouseStateEventsTest
     }
 
     [Fact]
-    public void SingleClick_HouseVoordeur_PublishesAwake()
+    public void SingleClick_HouseVoordeur_PublishesHome()
     {
         // Arrange
         HouseStateEvent? received = null;
@@ -140,7 +140,7 @@ public class HouseStateEventsTest
 
         // Assert
         Assert.NotNull(received);
-        Assert.Equal(HouseStateEnum.Awake, received.State);
+        Assert.Equal(HouseStateEnum.Home, received.State);
     }
 
     [Fact]

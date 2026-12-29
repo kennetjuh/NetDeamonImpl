@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace NetDaemonImpl.apps;
 
 /// <summary>
-/// The camera buttons on the dashboard (dashboard-camera/camera).
+/// The camera buttons on the dashboard (dashboard-homecontrol/camera).
 /// Each button is a dropdown helper that also shows the result: the dashboard sets it to Running,
 /// this app runs the action on the camera and sets Success or Failed. The dashboard shows Failed in red.
 /// Every 15 minutes the app also puts the day/night position of each camera again, because a lens filter can get stuck at a switch.

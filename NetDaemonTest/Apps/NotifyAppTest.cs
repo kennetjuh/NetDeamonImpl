@@ -31,22 +31,25 @@ public class NotifyAppTest : TestBase
 
     private void SetupDefaultMocks(TimeOnly? bedAlarmTime = null)
     {
-        SettingsProviderMock.Setup(x => x.Get(Settings.Kids.BeddenAlarmTime)).Returns(bedAlarmTime ?? new TimeOnly(20, 30));
-        SettingsProviderMock.Setup(x => x.Changes(Settings.Kids.BeddenAlarmTime)).Returns(bedAlarmTimeChanges);
-        SettingsProviderMock.Setup(x => x.Changes(Settings.Heating.TadoSchedule)).Returns(tadoScheduleChanges);
+        // Off, so the tests of the spoken message have no phone notification
+        SetToggle(Settings.KidsBedReminder.PhonesOfTheKids, false);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.Time)).Returns(bedAlarmTime ?? new TimeOnly(20, 30));
+        SettingsProviderMock.Setup(x => x.Changes(Settings.KidsBedReminder.Time)).Returns(bedAlarmTimeChanges);
+        SettingsProviderMock.Setup(x => x.Changes(Settings.Heating.Mode)).Returns(tadoScheduleChanges);
         SettingsProviderMock.Setup(x => x.Changes(Settings.Alarm.State)).Returns(alarmStateChanges);
         NotifyMock.Setup(x => x.ActionPressed).Returns(actionPressed);
         // The configuration goes to a real picture, so tests can check what it shows
         Picture = new HouseNotificationImageCreator(Scheduler);
+        HouseNotificationImageCreatorMock.Setup(x => x.Clear()).Callback(() => Picture.Clear());
         HouseNotificationImageCreatorMock.Setup(x => x.Status(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<Func<bool>>(), It.IsAny<bool>()))
             .Callback<byte[], string, Func<bool>, bool>((i, l, c, h) => Picture.Status(i, l, c, h));
-        HouseNotificationImageCreatorMock.Setup(x => x.Value(It.IsAny<ImageSide>(), It.IsAny<byte[]>(), It.IsAny<Func<string?>>(), It.IsAny<Func<string?>?>(), It.IsAny<bool>()))
-            .Callback<ImageSide, byte[], Func<string?>, Func<string?>?, bool>((s, i, v, n, l) => Picture.Value(s, i, v, n, l));
+        HouseNotificationImageCreatorMock.Setup(x => x.Value(It.IsAny<ImageSide>(), It.IsAny<byte[]>(), It.IsAny<Func<string?>>(), It.IsAny<Func<string?>?>(), It.IsAny<bool>(), It.IsAny<Func<byte[]?>?>()))
+            .Callback<ImageSide, byte[], Func<string?>, Func<string?>?, bool, Func<byte[]?>?>((s, i, v, n, l, vi) => Picture.Value(s, i, v, n, l, vi));
         HouseNotificationImageCreatorMock.Setup(x => x.Footer(It.IsAny<Func<string?>>()))
             .Callback<Func<string?>>(f => Picture.Footer(f));
         HouseNotificationImageCreatorMock.Setup(x => x.CreateImage());
         HouseNotificationImageCreatorMock.Setup(x => x.GetImagePath()).Returns(imageName);
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", "HA startup", imageName, NotifyPriorityEnum.high, It.IsAny<List<NotifyActionEnum>>()));
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Home Assistant gestart", imageName, NotifyPriorityEnum.high, It.IsAny<List<NotifyActionEnum>>()));
     }
 
     [Fact]
@@ -69,9 +72,9 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks(new TimeOnly(18, 30));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Kids.BeddenAlarm)).Returns(true);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(true);
         Scheduler.AdvanceTo(DateTime.Now.Date.AddHours(18).AddMinutes(29).ToUniversalTime().Ticks);
-        NotifyMock.Setup(x => x.NotifyHouse("Attentie, Damon en Caitlyn jullie mogen je bed aan zetten."));
+        NotifyMock.Setup(x => x.NotifyHouse("Damon en Caitlyn, jullie mogen je bed aanzetten."));
 
         // Act
         var app = Context.GetApp<NotifyApp>();
@@ -87,9 +90,9 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks(new TimeOnly(17, 30));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Kids.BeddenAlarm)).Returns(true);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(true);
         Scheduler.AdvanceTo(DateTime.Now.Date.AddHours(18).AddMinutes(29).ToUniversalTime().Ticks);
-        NotifyMock.Setup(x => x.NotifyHouse("Attentie, Damon en Caitlyn jullie mogen je bed aan zetten."));
+        NotifyMock.Setup(x => x.NotifyHouse("Damon en Caitlyn, jullie mogen je bed aanzetten."));
 
         // Act
         var app = Context.GetApp<NotifyApp>();
@@ -106,7 +109,7 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks(new TimeOnly(18, 30));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Kids.BeddenAlarm)).Returns(false);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(false);
         Scheduler.AdvanceTo(DateTime.Now.Date.AddHours(18).AddMinutes(29).ToUniversalTime().Ticks);
 
         // Act
@@ -125,7 +128,7 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks(new TimeOnly(18, 30));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Kids.BeddenAlarm)).Returns(true);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(true);
         NotifyMock.Setup(x => x.NotifyHouse(It.IsAny<string>()));
         HaMock.Object.TriggerStateChange("input_text.housestate", houseState);
         Scheduler.AdvanceTo(new DateTimeOffset(new DateTime(2026, 1, 2, 17, 0, 0, DateTimeKind.Local)).UtcTicks);
@@ -138,6 +141,43 @@ public class NotifyAppTest : TestBase
         NotifyMock.Verify(x => x.NotifyHouse(It.IsAny<string>()), Times.Exactly(calls));
     }
 
+    [Theory]
+    [InlineData("Home", true, false, false)]
+    [InlineData("Home", false, true, false)]
+    [InlineData("Home", false, false, true)]
+    [InlineData("Home", true, true, true)]
+    [InlineData("Home", false, false, false)]
+    [InlineData("Holiday", true, true, true)]
+    public void BedNotifications_SameTimeButIndependent(string houseState, bool house, bool kids, bool ken)
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupDefaultMocks(new TimeOnly(18, 30));
+        SetToggle(Settings.KidsBedReminder.PhonesOfTheKids, kids);
+        SetToggle(Settings.KidsBedReminder.PhoneOfKen, ken);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(house);
+        NotifyMock.Setup(x => x.NotifyHouse(It.IsAny<string>()));
+        NotifyMock.Setup(x => x.NotifyGsmKids(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotifyPriorityEnum>()));
+        NotifyMock.Setup(x => x.NotifyGsmKen(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotifyPriorityEnum>(), null, null));
+        HaMock.Object.TriggerStateChange("input_text.housestate", houseState);
+        Scheduler.AdvanceTo(new DateTimeOffset(new DateTime(2026, 1, 2, 18, 0, 0, DateTimeKind.Local)).UtcTicks);
+        var app = Context.GetApp<NotifyApp>();
+
+        // Act / Assert - nothing before the time
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(29).Ticks);
+        VerifyBedNotifications(false, false, false);
+        Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
+        var home = houseState != "Holiday";
+        VerifyBedNotifications(home && house, home && kids, home && ken);
+    }
+
+    private void VerifyBedNotifications(bool house, bool kids, bool ken)
+    {
+        NotifyMock.Verify(x => x.NotifyHouse("Damon en Caitlyn, jullie mogen je bed aanzetten."), Times.Exactly(house ? 1 : 0));
+        NotifyMock.Verify(x => x.NotifyGsmKids("Bedtijd", "Jullie mogen je bed aanzetten.", NotifyPriorityEnum.high), Times.Exactly(kids ? 1 : 0));
+        NotifyMock.Verify(x => x.NotifyGsmKen("Bedtijd", "Damon en Caitlyn mogen hun bed aanzetten.", NotifyPriorityEnum.high, null, null), Times.Exactly(ken ? 1 : 0));
+    }
+
     [Fact]
     public void NotifyApp_HouseState_VerifyCalls()
     {
@@ -147,12 +187,12 @@ public class NotifyAppTest : TestBase
         HouseNotificationImageCreatorMock.Setup(x => x.CreateImage());
         HouseNotificationImageCreatorMock.Setup(x => x.GetImagePath()).Returns(imageName);
 
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", "House state: Awake", imageName, NotifyPriorityEnum.low,
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Thuis", imageName, NotifyPriorityEnum.low,
             It.Is<List<NotifyActionEnum>>(x => x.SequenceEqual(new[] { NotifyActionEnum.RefreshHouseState, NotifyActionEnum.UriDashboard }))));
 
         // Act
         var app = Context.GetApp<NotifyApp>();
-        HaMock.TriggerStateChange(Entities.InputText.Housestate, "Awake");
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, "Home");
 
         // Assert
         VerifyAllMocks();
@@ -167,15 +207,54 @@ public class NotifyAppTest : TestBase
         HouseNotificationImageCreatorMock.Setup(x => x.CreateImage());
         HouseNotificationImageCreatorMock.Setup(x => x.GetImagePath()).Returns(imageName);
 
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", "Day/Night state: Day", imageName, NotifyPriorityEnum.low,
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Het is dag", imageName, NotifyPriorityEnum.low,
             It.Is<List<NotifyActionEnum>>(x => x.SequenceEqual(new[] { NotifyActionEnum.RefreshHouseState, NotifyActionEnum.UriDashboard }))));
 
         // Act
         var app = Context.GetApp<NotifyApp>();
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight, "Day");
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight, "Day");
 
         // Assert
         VerifyAllMocks();
+    }
+
+    [Theory]
+    [InlineData("Away", "Weg")]
+    [InlineData("Sleeping", "Slapen")]
+    [InlineData("Holiday", "Op reis")]
+    [InlineData("invalid", "Thuis")]
+    public void NotifyApp_HouseStateChanged_SameWordAsOnThePicture(string state, string expected)
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupDefaultMocks();
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns("Vakantie");
+        SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Disarmed");
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        var app = Context.GetApp<NotifyApp>();
+
+        // Act
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, state);
+
+        // Assert
+        VerifyHouseStateNotifications(expected, Times.Once());
+        Assert.Equal(expected, PictureTexts()[0]);
+    }
+
+    [Fact]
+    public void NotifyApp_Night_Notifies()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupDefaultMocks();
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Het is nacht", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        var app = Context.GetApp<NotifyApp>();
+
+        // Act
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight, "Night");
+
+        // Assert
+        VerifyHouseStateNotifications("Het is nacht", Times.Once());
     }
 
     [Fact]
@@ -195,45 +274,15 @@ public class NotifyAppTest : TestBase
         NotifyMock.Verify(x => x.NotifyHouseStateGsmKen(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotifyPriorityEnum>(), It.IsAny<List<NotifyActionEnum>>()), Times.Never);
     }
 
-    [Fact]
-    public void NotifyApp_LocalCalendarOff_VerifyCalls()
-    {
-        // Arrange
-        ResetAllMocks();
-        SetupDefaultMocks();
-        var app = Context.GetApp<NotifyApp>();
-        // Act
-        HaMock.TriggerStateChange(Entities.Calendar.Local, "off");
-
-        // Assert
-        VerifyAllMocks();
-    }
-
-    [Fact]
-    public void NotifyApp_LocalCalendarOn_VerifyCalls()
-    {
-        // Arrange
-        ResetAllMocks();
-        SetupDefaultMocks();
-        var app = Context.GetApp<NotifyApp>();
-        NotifyMock.Setup(x => x.NotifyGsmKen("Calendar notify test", "Test", NotifyPriorityEnum.high, null, null));
-
-        // Act
-        HaMock.TriggerStateChange(Entities.Calendar.Local, "on", new CalendarAttributes() { FriendlyName = "[NotifyHouse] Test" });
-
-        // Assert
-        VerifyAllMocks();
-    }
-
     [Theory]
-    [InlineData("Armed", "Alarm: Armed")]
-    [InlineData("Disarmed", "Alarm: Disarmed")]
+    [InlineData("Armed", "Alarm aan")]
+    [InlineData("Disarmed", "Alarm uit")]
     public void NotifyApp_AlarmChanged_NotifiesNewState(string state, string expected)
     {
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
         var app = Context.GetApp<NotifyApp>();
 
         // Act
@@ -267,9 +316,9 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.TadoSchedule)).Returns("Kantoor week");
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns("Kantoor week");
         HaMock.Object.TriggerStateChange(Entities.InputText.Housestate.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Away" });
-        HaMock.Object.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Night" });
+        HaMock.Object.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Night" });
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Armed");
         HaMock.Object.TriggerStateChange(Entities.Climate.TadoSmartThermostatRu3248113920.EntityId, "heat", new { current_temperature = 18.94, temperature = 15.0 });
         HaMock.Object.TriggerStateChange(Entities.Sensor.SensorLux1.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "12" });
@@ -292,23 +341,24 @@ public class NotifyAppTest : TestBase
         var texts = PictureTexts();
         var next = NetDaemonImpl.HouseFacts.ScheduleTime(nextChange, Scheduler.Now);
         Assert.NotNull(next);
-        Assert.Equal(["Away", "Night", "Alarm on", "18.9°", "15.0°", "Kantoor week", "19.0°", next, "8.0°", "8.5°", "Lux 12 · 7  ·  1 update  ·  1 ZHA offline"], texts[..^1]);
+        var dash = HouseNotificationImageCreator.Dash; // the waste calendar is not loaded
+        Assert.Equal(["Weg", "Nacht", "Alarm aan", "18.9°", "15.0°", "Kantoor week", "19.0°", next, "8.0°", "8.5°", dash, dash, "Lux 12 · 7  ·  1 update  ·  1 ZHA offline"], texts[..^1]);
         Assert.True(Assert.Single(Picture.Layout(), i => i.Kind == ImageItemKind.Chip && i.Highlight).Rect.Left > 0);
         // Only the setpoint and the tado schedule send a notification when they change: only they are bright
         var bright = Picture.Layout().Where(i => i.Kind == ImageItemKind.Text && i.Alpha == HouseNotificationImageCreator.Bright).Select(i => i.Text);
-        Assert.Equal(["Away", "Night", "Alarm on", "15.0°", "Kantoor week"], bright);
+        Assert.Equal(["Weg", "Nacht", "Alarm aan", "15.0°", "Kantoor week"], bright);
     }
 
     [Theory]
-    [InlineData("Away", 15.0, "15.0°", "Away")]
-    [InlineData("17°", 17.0, "17.0°", "Fixed")]
-    [InlineData("18°", 18.0, "18.0°", "Fixed")]
+    [InlineData("Away", 15.0, "15.0°", "Afwezig")]
+    [InlineData("17°", 17.0, "17.0°", "Vast")]
+    [InlineData("18°", 18.0, "18.0°", "Vast")]
     public void Picture_NoActiveSchedule_NoNextSwitchPoint(string option, double setpoint, string expectedSetpoint, string expectedNote)
     {
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.TadoSchedule)).Returns(option);
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns(option);
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Armed");
         HaMock.Object.TriggerStateChange(Entities.InputText.Housestate.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Holiday" });
         HaMock.TriggerStateChange(Entities.Climate.TadoSmartThermostatRu3248113920, "heat", new { current_temperature = 18.2, temperature = setpoint });
@@ -321,8 +371,25 @@ public class NotifyAppTest : TestBase
 
         // Assert
         var texts = PictureTexts();
-        Assert.Equal(["18.2°", expectedSetpoint, expectedNote, HouseNotificationImageCreator.Dash, "No schedule"], texts[3..8]);
+        Assert.Equal(["18.2°", expectedSetpoint, expectedNote, HouseNotificationImageCreator.Dash, "Geen schema"], texts[3..8]);
         Assert.DoesNotContain("19.0°", texts);
+    }
+
+    [Fact]
+    public void Picture_AppLoadedAgain_NothingDouble()
+    {
+        // After a Home Assistant restart the apps are created again, but the picture is the same object
+        ResetAllMocks();
+        SetupDefaultMocks();
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns("Vakantie");
+        SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Disarmed");
+        Context.GetApp<NotifyApp>().Dispose();
+        var first = Picture.Layout();
+
+        Context.GetApp<NotifyApp>();
+
+        Assert.True(first.Count > 2);
+        Assert.Equal(first.Select(i => (i.Kind, i.Rect, i.Text)), Picture.Layout().Select(i => (i.Kind, i.Rect, i.Text)));
     }
 
     [Fact]
@@ -331,9 +398,9 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.TadoSchedule)).Returns("Vakantie");
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns("Vakantie");
         HaMock.Object.TriggerStateChange(Entities.InputText.Housestate.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Sleeping" });
-        HaMock.Object.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Day" });
+        HaMock.Object.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new NetDaemon.HassModel.Entities.EntityState { State = "Day" });
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Disarmed");
 
         // Act
@@ -342,23 +409,25 @@ public class NotifyAppTest : TestBase
         // Assert
         var texts = PictureTexts();
         var dash = HouseNotificationImageCreator.Dash;
-        Assert.Equal(["Sleeping", "Day", "Alarm off", dash, dash, "Vakantie", dash, dash, dash], texts[..9]);
+        Assert.Equal(["Slapen", "Dag", "Alarm uit", dash, dash, "Vakantie", dash, dash, dash, dash, dash], texts[..11]);
         Assert.DoesNotContain(Picture.Layout(), i => i.Highlight);
         // No updates, no offline devices: only lux in the footer
-        Assert.Equal($"Lux {dash} · {dash}", texts[9]);
+        Assert.Equal($"Lux {dash} · {dash}", texts[11]);
     }
 
-    [Fact]
-    public void NotifyApp_TadoScheduleChanged_Notifies()
+    [Theory]
+    [InlineData("Kids week", "Verwarming: Kids week")]
+    [InlineData("Away", "Verwarming: Afwezig")]
+    public void NotifyApp_TadoScheduleChanged_Notifies(string option, string expected)
     {
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", "Tado schedule: Kids week", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
         var app = Context.GetApp<NotifyApp>();
 
         // Act
-        tadoScheduleChanges.OnNext("Kids week");
+        tadoScheduleChanges.OnNext(option);
 
         // Assert
         VerifyAllMocks();
@@ -370,7 +439,7 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", "Refreshed", imageName, NotifyPriorityEnum.low,
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Vernieuwd", imageName, NotifyPriorityEnum.low,
             It.Is<List<NotifyActionEnum>>(x => x.SequenceEqual(new[] { NotifyActionEnum.RefreshHouseState, NotifyActionEnum.UriDashboard }))));
         var app = Context.GetApp<NotifyApp>();
 
@@ -380,19 +449,19 @@ public class NotifyAppTest : TestBase
 
         // Assert
         VerifyAllMocks();
-        NotifyMock.Verify(x => x.NotifyHouseStateGsmKen("House State", "Refreshed", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()), Times.Once);
+        NotifyMock.Verify(x => x.NotifyHouseStateGsmKen("Huis", "Vernieuwd", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()), Times.Once);
         HouseNotificationImageCreatorMock.Verify(x => x.CreateImage(), Times.Exactly(2));
     }
 
     [Theory]
-    [InlineData("Awake")]
-    [InlineData("Holiday")]
-    public void Picture_ShowsTheOtherHouseStates_RoundedLuxAndSeveralUpdates(string houseState)
+    [InlineData("Home", "Thuis")]
+    [InlineData("Holiday", "Op reis")]
+    public void Picture_ShowsTheOtherHouseStates_RoundedLuxAndSeveralUpdates(string houseState, string label)
     {
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.TadoSchedule)).Returns("Vakantie");
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns("Vakantie");
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Disarmed");
         HaMock.TriggerStateChange(Entities.InputText.Housestate, houseState);
         HaMock.TriggerStateChange(Entities.Sensor.SensorLux1, "12.6");
@@ -405,7 +474,7 @@ public class NotifyAppTest : TestBase
 
         // Assert
         var texts = PictureTexts();
-        Assert.Equal([houseState, "Day", "Alarm off"], texts[..3]);
+        Assert.Equal([label, "Dag", "Alarm uit"], texts[..3]);
         Assert.Equal("Lux 13 · 7  ·  2 updates", texts[^2]);
     }
 
@@ -432,8 +501,8 @@ public class NotifyAppTest : TestBase
         SetupDefaultMocks();
         var thermostat = Entities.Climate.TadoSmartThermostatRu3248113920;
         HaMock.TriggerStateChange(thermostat, "heat", new { temperature = 15.0, current_temperature = 18.0 });
-        var expected = $"Thermostat: {19.5:F1}°C";
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        var expected = $"Thermostaat: {19.5:F1}°C";
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
         var app = Context.GetApp<NotifyApp>();
 
         // Act - first only the room temperature, then the setpoint
@@ -442,22 +511,7 @@ public class NotifyAppTest : TestBase
         HaMock.TriggerStateChange(thermostat, "heat", new { temperature = 19.54, current_temperature = 18.5 });
 
         // Assert
-        NotifyMock.Verify(x => x.NotifyHouseStateGsmKen("House State", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()), Times.Once);
-    }
-
-    [Fact]
-    public void NotifyApp_CalendarEventWithoutTitle_Ignored()
-    {
-        // Arrange
-        ResetAllMocks();
-        SetupDefaultMocks();
-        var app = Context.GetApp<NotifyApp>();
-
-        // Act - must not throw
-        HaMock.TriggerStateChange(Entities.Calendar.Local, "on", new { all_day = true });
-
-        // Assert
-        NotifyMock.Verify(x => x.NotifyGsmKen(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotifyPriorityEnum>(), It.IsAny<NotifyTagEnum?>(), It.IsAny<List<NotifyActionEnum>?>()), Times.Never);
+        NotifyMock.Verify(x => x.NotifyHouseStateGsmKen("Huis", expected, imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()), Times.Once);
     }
 
     [Fact]
@@ -466,7 +520,7 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks(new TimeOnly(17, 30));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Kids.BeddenAlarm)).Returns(true);
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(true);
         NotifyMock.Setup(x => x.NotifyHouse(It.IsAny<string>()));
         Scheduler.AdvanceTo(new DateTimeOffset(new DateTime(2026, 1, 2, 17, 0, 0, DateTimeKind.Local)).UtcTicks);
         var app = Context.GetApp<NotifyApp>();
@@ -481,8 +535,55 @@ public class NotifyAppTest : TestBase
         NotifyMock.Verify(x => x.NotifyHouse(It.IsAny<string>()), Times.Once);
     }
 
+    [Fact]
+    public void Picture_WasteDays_TruckOnTheDayItself()
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupDefaultMocks();
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns("Vakantie");
+        SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns("Disarmed");
+        SettingsProviderMock.Setup(x => x.Get(Settings.KidsBedReminder.SpokenInTheHouse)).Returns(false);
+        var today = DateOnly.FromDateTime(Scheduler.Now.LocalDateTime);
+        Waste.Set((WasteKind.Waste, today.AddDays(6)), (WasteKind.Paper, today.AddDays(1)));
+        var app = Context.GetApp<NotifyApp>();
+
+        // Act / Assert
+        Assert.Equal(["6d", "1d"], PictureTexts()[^4..^2]);
+        var icons = Picture.Layout().Count(i => i.Kind == ImageItemKind.Icon);
+
+        // The next day: the paper is collected
+        Scheduler.AdvanceBy(TimeSpan.FromDays(1).Ticks);
+        Assert.Equal("5d", PictureTexts()[^3]);
+        Assert.DoesNotContain("0d", PictureTexts());
+        Assert.Equal(icons + 1, Picture.Layout().Count(i => i.Kind == ImageItemKind.Icon));
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    public void WasteCalendarReadAfterTheStart_OneNewPicture(bool loadedAtStart, int pictures)
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupDefaultMocks();
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Home Assistant gestart", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        if (loadedAtStart)
+        {
+            Waste.Set();
+        }
+        var app = Context.GetApp<NotifyApp>();
+
+        // Act
+        Waste.Set();
+        Waste.Set();
+
+        // Assert
+        HouseNotificationImageCreatorMock.Verify(x => x.CreateImage(), Times.Exactly(pictures));
+    }
+
     private void VerifyHouseStateNotifications(string message, Times times) =>
-        NotifyMock.Verify(x => x.NotifyHouseStateGsmKen("House State", message, imageName, It.IsAny<NotifyPriorityEnum>(), It.IsAny<List<NotifyActionEnum>>()), times);
+        NotifyMock.Verify(x => x.NotifyHouseStateGsmKen("Huis", message, imageName, It.IsAny<NotifyPriorityEnum>(), It.IsAny<List<NotifyActionEnum>>()), times);
 
     [Fact]
     public void HouseStateNotificationOff_NothingSent_AlsoNotAtStart()
@@ -490,11 +591,11 @@ public class NotifyAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupDefaultMocks();
-        SetToggle(Settings.Notifications.HouseState, false);
+        SetToggle(Settings.PhoneNotifications.HouseStatus, false);
         var app = Context.GetApp<NotifyApp>();
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputText.Housestate, "Awake");
+        HaMock.TriggerStateChange(Entities.InputText.Housestate, "Home");
         tadoScheduleChanges.OnNext("Vakantie");
 
         // Assert
@@ -508,15 +609,15 @@ public class NotifyAppTest : TestBase
         ResetAllMocks();
         SetupDefaultMocks();
         NotifyMock.Setup(x => x.Clear(NotifyTagEnum.HouseStateChanged));
-        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("House State", "Notification on", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
+        NotifyMock.Setup(x => x.NotifyHouseStateGsmKen("Huis", "Melding staat aan", imageName, NotifyPriorityEnum.low, It.IsAny<List<NotifyActionEnum>>()));
         var app = Context.GetApp<NotifyApp>();
 
         // Act / Assert
-        SetToggle(Settings.Notifications.HouseState, false);
+        SetToggle(Settings.PhoneNotifications.HouseStatus, false);
         NotifyMock.Verify(x => x.Clear(NotifyTagEnum.HouseStateChanged), Times.Once);
-        VerifyHouseStateNotifications("Notification on", Times.Never());
+        VerifyHouseStateNotifications("Melding staat aan", Times.Never());
 
-        SetToggle(Settings.Notifications.HouseState, true);
-        VerifyHouseStateNotifications("Notification on", Times.Once());
+        SetToggle(Settings.PhoneNotifications.HouseStatus, true);
+        VerifyHouseStateNotifications("Melding staat aan", Times.Once());
     }
 }

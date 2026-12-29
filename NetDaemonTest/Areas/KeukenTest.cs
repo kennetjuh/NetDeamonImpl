@@ -134,14 +134,14 @@ public class KeukenTest : TestBase
     }
 
     [Fact]
-    public void Keuken_MotionDetected_AwakeNightIdle_LightsOn()
+    public void Keuken_MotionDetected_HomeNightIdle_LightsOn()
     {
         // Arrange
         ResetAllMocks();
-        SettingsProviderMock.Setup(x => x.Get(Settings.Motion.BrightnessKeuken)).Returns(20);
+        SettingsProviderMock.Setup(x => x.Get(Settings.BrightnessFixed.MotionKeukenAndEiland)).Returns(20);
         SetupMocks();
-        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new EntityState() { State = "Awake" });
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState() { State = "Night" });
+        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new EntityState() { State = "Home" });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Night" });
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.LightKeuken.EntityId), 20)).Returns(true);
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.LightKeukenEiland.EntityId), 20)).Returns(true);
 
@@ -159,10 +159,10 @@ public class KeukenTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        SettingsProviderMock.Setup(x => x.Get(Settings.Motion.BrightnessKeuken)).Returns(20);
+        SettingsProviderMock.Setup(x => x.Get(Settings.BrightnessFixed.MotionKeukenAndEiland)).Returns(20);
         SetupMocks();
-        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new EntityState() { State = "Awake" });
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState() { State = "Night" });
+        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new EntityState() { State = "Home" });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Night" });
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.LightKeuken.EntityId), 20)).Returns(true);
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.LightKeukenEiland.EntityId), 20)).Returns(true);
         DelayProviderMock.Setup(x => x.MotionClear).Returns(TimeSpan.FromMinutes(5));

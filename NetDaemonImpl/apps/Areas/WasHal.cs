@@ -9,8 +9,6 @@ namespace NetDaemonImpl.apps.Areas;
 public class WasHal : AreaBase
 {
     private readonly LightEntity light;
-    private const double minBrightness = 10;
-    private const double maxBrightness = 255;
 
     public WasHal(IHaContext haContext, IScheduler scheduler, ILogger<Badkamer> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
@@ -27,7 +25,7 @@ public class WasHal : AreaBase
     {
         DefaultMotionManualButton([light]);
 
-        lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, minBrightness, maxBrightness);
+        ButtonByDaylight(buttonEvent, light, Settings.BrightnessByDaylight.WashalDark, Settings.BrightnessByDaylight.WashalBright);
     }
 
     public override void MotionCleared(string entityId)
@@ -37,6 +35,6 @@ public class WasHal : AreaBase
 
     public override void MotionDetected(string entityId)
     {
-        DefaultMotionDetected([light], Settings.Motion.BrightnessWashal);
+        DefaultMotionDetected([light], Settings.BrightnessFixed.MotionWashal);
     }
 }

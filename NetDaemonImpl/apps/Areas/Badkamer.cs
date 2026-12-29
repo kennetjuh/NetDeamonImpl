@@ -11,9 +11,6 @@ public class Badkamer : AreaBase
     private readonly LightEntity light;
     private readonly LightEntity nis;
 
-    private const double minBrightness = 50;
-    private const double maxBrightness = 255;
-
     public Badkamer(IHaContext haContext, IScheduler scheduler, ILogger<Badkamer> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
@@ -33,8 +30,8 @@ public class Badkamer : AreaBase
         }
         else
         {
-            lightControl.SetLight(nis, 30);
-            lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, minBrightness, maxBrightness);
+            lightControl.SetLight(nis, _settingsProvider.Get(Settings.BrightnessFixed.RoomButtonBadkamerNis));
+            ButtonByDaylight(buttonEvent, light, Settings.BrightnessByDaylight.BadkamerDark, Settings.BrightnessByDaylight.BadkamerBright);
         }
     }
 }

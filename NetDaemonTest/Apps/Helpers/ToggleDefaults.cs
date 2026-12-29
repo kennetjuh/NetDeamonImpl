@@ -13,9 +13,13 @@ public class ToggleDefaults
 {
     private static readonly ToggleSetting[] Toggles =
     [
-        Settings.Christmas.Mode, Settings.Motion.Lights, Settings.Motion.VerandaLight, Settings.Camera.AutoReview,
-        Settings.Notifications.HouseState, Settings.Notifications.Doorbell,
-        Settings.Notifications.HeatingLeaving, Settings.Notifications.HeatingComingHome,
+        Settings.Motion.LightsIndoors, Settings.Motion.LightVeranda, Settings.Camera.MarkReviewedWhenHome,
+        Settings.PhoneNotifications.HouseStatus, Settings.PhoneNotifications.Doorbell,
+        Settings.Heating.AskWhenLeaving, Settings.Heating.AskWhenComingHome,
+        Settings.Waste.RemindTheDayBefore, Settings.Waste.AlreadyAtTheStreet, Settings.Dashboard.HideMenuForKids,
+        Settings.KidsBedReminder.PhonesOfTheKids, Settings.KidsBedReminder.PhoneOfKen,
+        Settings.Vacuum.CleanEveryNight, Settings.Vacuum.SkipNextRun,
+        Settings.Printer.ReportFinished,
     ];
 
     private readonly Dictionary<ToggleSetting, bool> _values = [];

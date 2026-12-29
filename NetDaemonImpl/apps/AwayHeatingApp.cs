@@ -9,18 +9,18 @@ namespace NetDaemonImpl.apps;
 
 /// <summary>
 /// Asks on the phone what the heating must do when the house goes to Away with the Inkom button, and offers the way
-/// back to a schedule at the first Awake with that button. Holiday sets the heating to away without asking.
-/// The answers only set the dropdown Tado schedule: TadoApp does the rest. Both questions share one tag,
+/// back to a schedule at the first Home with that button. Holiday sets the heating to away without asking.
+/// The answers only set the dropdown Heating mode: TadoApp does the rest. Both questions share one tag,
 /// so there is never more than one on the phone. Each question has its own toggle (Settings.Notifications).
 /// </summary>
 [NetDaemonApp]
 public class AwayHeatingApp : MyNetDaemonBaseApp
 {
-    private static readonly SelectSetting Schedule = Settings.Heating.TadoSchedule;
+    private static readonly SelectSetting Schedule = Settings.Heating.Mode;
 
     private static readonly IReadOnlyList<(NotifyActionEnum Action, string Text)> AwayChoices =
     [
-        (NotifyActionEnum.HeatingAway, "Away mode"),
+        (NotifyActionEnum.HeatingAway, "Afwezig"),
         (NotifyActionEnum.Heating17, "17°"),
         (NotifyActionEnum.Heating18, "18°"),
     ];
@@ -62,17 +62,17 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
         var inkom = x.button.Button == ButtonAreas.House.Inkom;
         switch (x.State)
         {
-            case HouseStateEnum.Away when inkom && _settingsProvider.Get(Settings.Notifications.HeatingLeaving):
+            case HouseStateEnum.Away when inkom && _settingsProvider.Get(Settings.Heating.AskWhenLeaving):
                 awayQuestionOpen = true;
-                notify.NotifyGsmKenChoices("Heating", "Nobody home: what should the heating do?", NotifyTagEnum.Heating, AwayChoices);
+                notify.NotifyGsmKenChoices("Verwarming", "Niemand thuis. Wat doen we met de verwarming?", NotifyTagEnum.Heating, AwayChoices);
                 break;
             case HouseStateEnum.Holiday:
                 offerReturn = true;
                 Select(TadoApp.Away);
                 break;
-            case HouseStateEnum.Awake when inkom && offerReturn:
+            case HouseStateEnum.Home when inkom && offerReturn:
                 offerReturn = false;
-                if (_settingsProvider.Get(Settings.Notifications.HeatingComingHome))
+                if (_settingsProvider.Get(Settings.Heating.AskWhenComingHome))
                 {
                     AskReturn();
                 }
@@ -81,7 +81,7 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
                     ClearQuestion();
                 }
                 break;
-            case HouseStateEnum.Awake when awayQuestionOpen && !offerReturn:
+            case HouseStateEnum.Home when awayQuestionOpen && !offerReturn:
                 // Home again without an answer
                 ClearQuestion();
                 break;
@@ -94,9 +94,9 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
         var last = TadoApp.ScheduleName(_entities.Select.KeukenScheduleMode.State);
         var choices = Options.Where(x => IsSchedule(x.Value))
             .OrderByDescending(x => x.Value == last)
-            .Select(x => (x.Key, x.Value == last ? $"Back to {x.Value}" : x.Value))
+            .Select(x => (x.Key, x.Value == last ? $"Terug naar {x.Value}" : x.Value))
             .ToList();
-        notify.NotifyGsmKenChoices("Heating", $"Welcome home. The heating is on {_settingsProvider.Get(Schedule)}.", NotifyTagEnum.Heating, choices);
+        notify.NotifyGsmKenChoices("Verwarming", $"Welkom thuis. De verwarming staat op {TadoApp.DisplayName(_settingsProvider.Get(Schedule))}.", NotifyTagEnum.Heating, choices);
     }
 
     private void Chosen(NotifyActionEnum action)

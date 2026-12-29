@@ -15,4 +15,5 @@ public enum NotifyActionEnum
     HeatingVakantie,
     HeatingKidsWeek,
     HeatingKantoorWeek,
+    WasteDone,
 }

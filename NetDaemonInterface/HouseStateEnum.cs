@@ -3,7 +3,7 @@
 public enum HouseStateEnum
 {
     Sleeping,
-    Awake,
+    Home,
     Away,
     Holiday    
 }

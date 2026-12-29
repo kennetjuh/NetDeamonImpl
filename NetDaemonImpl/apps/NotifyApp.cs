@@ -10,48 +10,59 @@ public class NotifyApp : MyNetDaemonBaseApp
 {
     private readonly INotify notify;
     private readonly IHouseNotificationImageCreator image;
+    private readonly IWasteCalendar wasteCalendar;
     private static readonly List<NotifyActionEnum> HouseStateActions = [NotifyActionEnum.RefreshHouseState, NotifyActionEnum.UriDashboard];
     private IDisposable? beddenAlarmKidsSchedule;
 
     public NotifyApp(IHaContext haContext, IScheduler scheduler, ILogger<NotifyApp> logger,
-        INotify notify, IHouseNotificationImageCreator houseNotificationImageCreator, ISettingsProvider settingsProvider)
+        INotify notify, IHouseNotificationImageCreator houseNotificationImageCreator, ISettingsProvider settingsProvider, IWasteCalendar wasteCalendar)
         : base(haContext, scheduler, logger, settingsProvider)
     {
         this.notify = notify;
+        this.wasteCalendar = wasteCalendar;
 
         // The picture in the house state notification. The order here is the order on the picture.
         image = houseNotificationImageCreator;
-        image.Status(Resource.Awake, "Awake", () => Helper.GetHouseState(_entities) == HouseStateEnum.Awake);
-        image.Status(Resource.Away, "Away", () => Helper.GetHouseState(_entities) == HouseStateEnum.Away);
-        image.Status(Resource.Sleep, "Sleeping", () => Helper.GetHouseState(_entities) == HouseStateEnum.Sleeping);
-        image.Status(Resource.Holiday, "Holiday", () => Helper.GetHouseState(_entities) == HouseStateEnum.Holiday);
-        image.Status(Resource.Sun, "Day", () => Helper.GetDayNightState(_entities) == DayNightEnum.Day);
-        image.Status(Resource.Moon, "Night", () => Helper.GetDayNightState(_entities) == DayNightEnum.Night);
-        image.Status(Resource.Alarm, "Alarm on", () => Helper.GetAlarmState(_settingsProvider) != AlarmStateEnum.Disarmed, highlight: true);
-        image.Status(Resource.Alarm, "Alarm off", () => Helper.GetAlarmState(_settingsProvider) == AlarmStateEnum.Disarmed);
+        image.Clear();
+        image.Status(Resource.Home, "Thuis", () => Helper.GetHouseState(_entities) == HouseStateEnum.Home);
+        image.Status(Resource.Away, "Weg", () => Helper.GetHouseState(_entities) == HouseStateEnum.Away);
+        image.Status(Resource.Sleep, "Slapen", () => Helper.GetHouseState(_entities) == HouseStateEnum.Sleeping);
+        image.Status(Resource.Holiday, "Op reis", () => Helper.GetHouseState(_entities) == HouseStateEnum.Holiday);
+        image.Status(Resource.Sun, "Dag", () => Helper.GetDayNightState(_entities) == DayNightEnum.Day);
+        image.Status(Resource.Moon, "Nacht", () => Helper.GetDayNightState(_entities) == DayNightEnum.Night);
+        image.Status(Resource.Alarm, "Alarm aan", () => Helper.GetAlarmState(_settingsProvider) != AlarmStateEnum.Disarmed, highlight: true);
+        image.Status(Resource.Alarm, "Alarm uit", () => Helper.GetAlarmState(_settingsProvider) == AlarmStateEnum.Disarmed);
         var thermostat = _entities.Climate.TadoSmartThermostatRu3248113920;
         image.Value(ImageSide.Left, Resource.TempIndoor, () => Degrees(thermostat.Attributes?.CurrentTemperature));
         image.Value(ImageSide.Left, Resource.TempSetpoint, () => Degrees(thermostat.Attributes?.Temperature),
-            () => TadoApp.Temperatures.ContainsKey(Schedule) ? "Fixed" : Schedule, live: true);
+            () => TadoApp.Temperatures.ContainsKey(Schedule) ? "Vast" : TadoApp.DisplayName(Schedule), live: true);
         // Tado keeps reporting the next switch point during away and a fixed temperature, but it does not happen then
         image.Value(ImageSide.Left, Resource.TempNext, () => OnSchedule ? Degrees(_entities.Sensor.KeukenNextScheduleTemperature.State) : null,
-            () => OnSchedule ? HouseFacts.ScheduleTime(_entities.Sensor.KeukenNextScheduleChange.State, _scheduler.Now) : "No schedule");
+            () => OnSchedule ? HouseFacts.ScheduleTime(_entities.Sensor.KeukenNextScheduleChange.State, _scheduler.Now) : "Geen schema");
         image.Value(ImageSide.Right, Resource.TempVeranda, () => Degrees(_entities.Sensor.MultiBuitenVerandaTemperature.State));
         image.Value(ImageSide.Right, Resource.TempOutside, () => Degrees(_entities.Sensor.MultiBuitenTemperature.State));
+        WasteRow(Resource.Waste, WasteKind.Waste);
+        WasteRow(Resource.Paper, WasteKind.Paper);
         image.Footer(() => $"Lux {_entities.Sensor.SensorLux1.State?.ToString("F0") ?? HouseNotificationImageCreator.Dash} · {_entities.Sensor.SensorLux2.State?.ToString("F0") ?? HouseNotificationImageCreator.Dash}");
         image.Footer(() => HouseFacts.HomelabUpdates(_haContext) is var updates and > 0 ? $"{updates} {(updates == 1 ? "update" : "updates")}" : "");
         image.Footer(() => HouseFacts.OfflineZhaDevices(_haContext) is var offline and > 0 ? $"{offline} ZHA offline" : "");
 
-        SendHouseState("HA startup", NotifyPriorityEnum.high);
+        SendHouseState("Home Assistant gestart", NotifyPriorityEnum.high);
+
+        if (!wasteCalendar.Loaded)
+        {
+            // The first picture did not have the waste days yet
+            SubscribeToShared(wasteCalendar.Refreshed.Take(1), _ => SendHouseState("Home Assistant gestart"));
+        }
 
         // The Refresh button under the notification: a new picture, silently.
-        _disposables.Add(notify.ActionPressed.Where(x => x == NotifyActionEnum.RefreshHouseState).Subscribe(_ => SendHouseState("Refreshed")));
+        _disposables.Add(notify.ActionPressed.Where(x => x == NotifyActionEnum.RefreshHouseState).Subscribe(_ => SendHouseState("Vernieuwd")));
 
-        SubscribeToSetting(Settings.Notifications.HouseState, on =>
+        SubscribeToSetting(Settings.PhoneNotifications.HouseStatus, on =>
         {
             if (on)
             {
-                SendHouseState("Notification on");
+                SendHouseState("Melding staat aan");
             }
             else
             {
@@ -59,22 +70,22 @@ public class NotifyApp : MyNetDaemonBaseApp
             }
         });
 
-        SubscribeToSetting(Settings.Kids.BeddenAlarmTime, SetBeddenAlarmKidsSchedule, runNow: true);
+        SubscribeToSetting(Settings.KidsBedReminder.Time, SetBeddenAlarmKidsSchedule, runNow: true);
 
-        SubscribeToSetting(Settings.Heating.TadoSchedule, name =>
+        SubscribeToSetting(Settings.Heating.Mode, name =>
         {
-            SendHouseState($"Tado schedule: {name}");
+            SendHouseState($"Verwarming: {TadoApp.DisplayName(name)}");
         });
 
         _entities.InputText.Housestate.StateChanges()
             .Subscribe(x =>
             {
-                SendHouseState($"House state: {x.New?.State}");
+                SendHouseState(HouseStateText(x.New?.State));
             });
-        _entities.InputSelect.DayNight.StateChanges()
+        _entities.InputSelect.DayOrNight.StateChanges()
             .Subscribe(x =>
             {
-                SendHouseState($"Day/Night state: {x.New?.State}");
+                SendHouseState(x.New?.State == nameof(DayNightEnum.Night) ? "Het is nacht" : "Het is dag");
             });
 
         // Only the start and end of the alarm; the alarm notification covers the rest
@@ -82,7 +93,7 @@ public class NotifyApp : MyNetDaemonBaseApp
         {
             if (value is nameof(AlarmStateEnum.Armed) or nameof(AlarmStateEnum.Disarmed))
             {
-                SendHouseState($"Alarm: {value}");
+                SendHouseState(value == nameof(AlarmStateEnum.Armed) ? "Alarm aan" : "Alarm uit");
             }
         });
 
@@ -90,45 +101,36 @@ public class NotifyApp : MyNetDaemonBaseApp
             .Where(x => x.New?.Attributes?.Temperature != x.Old?.Attributes?.Temperature)
             .Subscribe(x =>
             {
-                SendHouseState($"Thermostat: {x.New?.Attributes?.Temperature?.ToString("F1")}°C");
+                SendHouseState($"Thermostaat: {x.New?.Attributes?.Temperature?.ToString("F1")}°C");
             });
-
-        const string notifyHousePrefix = "[NotifyHouse]";
-
-        _entities.Calendar.Local.StateAllChanges().Subscribe(state =>
-        {
-            //The state changes to 'on' for the active event
-            if (state.New?.State != "on")
-            {
-                return;
-            }
-            var title = state.New!.Attributes!.FriendlyName;
-            if (title == null)
-            {
-                return;
-            }
-
-            if (title.StartsWith(notifyHousePrefix))
-            {
-                var message = title.Substring(notifyHousePrefix.Length + 1);
-                //notify.NotifyHouse(message);
-                notify.NotifyGsmKen("Calendar notify test", message, NotifyPriorityEnum.high);
-            }
-        });
     }
+
+    /// <summary>Days until the next collection; a truck on the day itself.</summary>
+    private void WasteRow(byte[] icon, WasteKind kind) =>
+        image.Value(ImageSide.Right, icon, () => wasteCalendar.DaysUntilNext(kind) is { } days ? $"{days}d" : null,
+            valueIcon: () => wasteCalendar.DaysUntilNext(kind) == 0 ? Resource.Truck : null);
 
     /// <summary>A new picture and the house state notification. Low priority is silent; it replaces the previous one.</summary>
     private void SendHouseState(string message, NotifyPriorityEnum priority = NotifyPriorityEnum.low)
     {
-        if (!_settingsProvider.Get(Settings.Notifications.HouseState))
+        if (!_settingsProvider.Get(Settings.PhoneNotifications.HouseStatus))
         {
             return;
         }
         image.CreateImage();
-        notify.NotifyHouseStateGsmKen("House State", message, image.GetImagePath(), priority, HouseStateActions);
+        notify.NotifyHouseStateGsmKen("Huis", message, image.GetImagePath(), priority, HouseStateActions);
     }
 
-    private string Schedule => _settingsProvider.Get(Settings.Heating.TadoSchedule);
+    /// <summary>The same words as on the picture. An unknown state counts as Home, like in Helper.GetHouseState.</summary>
+    private static string HouseStateText(string? state) => state switch
+    {
+        nameof(HouseStateEnum.Away) => "Weg",
+        nameof(HouseStateEnum.Sleeping) => "Slapen",
+        nameof(HouseStateEnum.Holiday) => "Op reis",
+        _ => "Thuis",
+    };
+
+    private string Schedule => _settingsProvider.Get(Settings.Heating.Mode);
 
     private bool OnSchedule => TadoApp.TadoTypes.ContainsKey(Schedule);
 
@@ -141,9 +143,21 @@ public class NotifyApp : MyNetDaemonBaseApp
         beddenAlarmKidsSchedule = _scheduler.RunDaily(time.ToTimeSpan(), () =>
         {
             // Nobody is home during Holiday
-            if (Helper.GetHouseState(_entities) != HouseStateEnum.Holiday && _settingsProvider.Get(Settings.Kids.BeddenAlarm))
+            if (Helper.GetHouseState(_entities) == HouseStateEnum.Holiday)
             {
-                notify.NotifyHouse("Attentie, Damon en Caitlyn jullie mogen je bed aan zetten.");
+                return;
+            }
+            if (_settingsProvider.Get(Settings.KidsBedReminder.PhonesOfTheKids))
+            {
+                notify.NotifyGsmKids("Bedtijd", "Jullie mogen je bed aanzetten.", NotifyPriorityEnum.high);
+            }
+            if (_settingsProvider.Get(Settings.KidsBedReminder.PhoneOfKen))
+            {
+                notify.NotifyGsmKen("Bedtijd", "Damon en Caitlyn mogen hun bed aanzetten.", NotifyPriorityEnum.high);
+            }
+            if (_settingsProvider.Get(Settings.KidsBedReminder.SpokenInTheHouse))
+            {
+                notify.NotifyHouse("Damon en Caitlyn, jullie mogen je bed aanzetten.");
             }
         });
     }

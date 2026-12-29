@@ -19,7 +19,7 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act - toggle disco mode on; no lights available, so StartDisco is a no-op
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
 
         // Assert
         VerifyAllMocks();
@@ -33,7 +33,7 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act - toggle disco mode off; StopDisco with no lights is a no-op
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "off");
 
         // Assert
         VerifyAllMocks();
@@ -70,8 +70,8 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "off");
 
         // Assert - each light back to its own colour and brightness
         VerifyTurnOn("light.temp", p => Convert.ToInt64(p.Brightness) == 100 && Convert.ToInt64(p.ColorTempKelvin) == 3000, Times.Once());
@@ -95,11 +95,11 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act - strict mock: any service call fails the test
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
         HaMock.Invocations.Clear();
         HaMock.Setup(x => x.CallService("light", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "unavailable");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "unavailable");
 
         // Assert - restored once, a second stop does nothing
         VerifyTurnOn("light.temp", p => true, Times.Once());
@@ -281,7 +281,7 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
 
         // Assert - nothing before 2.5 s, every colour light changed by 5 s
         Scheduler.AdvanceBy(TimeSpan.FromMilliseconds(2499).Ticks);
@@ -306,11 +306,11 @@ public class DiscoAppTest : TestBase
         SetupColourChanges();
         HaMock.Setup(x => x.CallService("light", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
         var app = Context.GetApp<DiscoApp>();
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(10).Ticks);
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "off");
         LightControlMock.Invocations.Clear();
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
 
@@ -326,7 +326,7 @@ public class DiscoAppTest : TestBase
         AddLights();
         SetupColourChanges();
         var app = Context.GetApp<DiscoApp>();
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
 
         // Act - app unloaded while disco is on
         app.Dispose();
@@ -346,7 +346,7 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(20).Ticks);
 
         // Assert - every interval tried again
@@ -366,7 +366,7 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
 
         // Assert
@@ -400,11 +400,11 @@ public class DiscoAppTest : TestBase
         SetupColourChanges();
         HaMock.Setup(x => x.CallService("light", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
         var app = Context.GetApp<DiscoApp>();
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
 
         // Assert - the timers of the first time are gone, otherwise there would be at least 8 changes
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(20).Ticks);
@@ -421,8 +421,8 @@ public class DiscoAppTest : TestBase
         var app = Context.GetApp<DiscoApp>();
 
         // Act
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "on");
-        HaMock.TriggerStateChange(Entities.InputBoolean.Discomode, "off");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "on");
+        HaMock.TriggerStateChange(Entities.InputBoolean.DiscoMode, "off");
 
         // Assert
         VerifyTurnOn("light.new", p => p.RgbColor == null && p.XyColor == null && p.ColorTempKelvin == null, Times.Once());

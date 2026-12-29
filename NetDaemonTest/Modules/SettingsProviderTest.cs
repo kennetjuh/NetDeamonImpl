@@ -116,4 +116,32 @@ public class SettingsProviderTest
 
         Assert.True(_provider.Get(setting));
     }
+
+    [Fact]
+    public void Presses_OnlyRealPressesOfThatButton()
+    {
+        var button = new ButtonSetting("Some button");
+        var presses = 0;
+        _provider.Presses(button).Subscribe(_ => presses++);
+
+        // Appears at the start of Home Assistant, never pressed before
+        _ha.TriggerStateChange(button.EntityId, new EntityState { State = "unknown" });
+        Assert.Equal(0, presses);
+        _ha.TriggerStateChange(button.EntityId, new EntityState { State = "2026-12-25T10:00:00+00:00" });
+        Assert.Equal(1, presses);
+        _ha.TriggerStateChange("input_button.other", new EntityState { State = "unknown" });
+        _ha.TriggerStateChange("input_button.other", new EntityState { State = "2026-12-25T10:00:00+00:00" });
+        Assert.Equal(1, presses);
+
+        // A restart of Home Assistant restores the last press
+        _ha.TriggerStateChange(button.EntityId, new EntityState { State = "unavailable" });
+        _ha.TriggerStateChange(button.EntityId, new EntityState { State = "2026-12-25T10:00:00+00:00" });
+        Assert.Equal(1, presses);
+        // Only an attribute changed
+        _ha.TriggerStateChange(button.EntityId, new EntityState { State = "2026-12-25T10:00:00+00:00" });
+        Assert.Equal(1, presses);
+
+        _ha.TriggerStateChange(button.EntityId, new EntityState { State = "2026-12-25T11:00:00+00:00" });
+        Assert.Equal(2, presses);
+    }
 }

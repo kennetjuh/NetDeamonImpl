@@ -49,7 +49,7 @@ public class NotifyActionsTest
 
         // Assert
         var refresh = actions.Actions[NotifyActionEnum.RefreshHouseState];
-        Assert.Equal("Refresh", refresh.Text);
+        Assert.Equal("Vernieuwen", refresh.Text);
         Assert.Null(refresh.Action);
         Assert.Null(refresh.Uri);
     }
@@ -71,7 +71,7 @@ public class NotifyActionsTest
         // Assert
         var dashboard = actions.Actions[NotifyActionEnum.UriDashboard];
         Assert.Equal("Dashboard", dashboard.Text);
-        Assert.Equal("/lovelace-lampen/navigate", dashboard.Uri);
+        Assert.Equal("/dashboard-homecontrol/home", dashboard.Uri);
     }
 
     [Fact]
@@ -99,6 +99,6 @@ public class NotifyActionsTest
         var actions = new NotifyActions(new HaContextMock(MockBehavior.Strict).Object, Mock.Of<INotify>(), Mock.Of<IThinginoClient>(),
             Options.Create(new ThinginoSettings()), Options.Create(new FrigateSettings()));
 
-        Assert.Equal("Answer Call", actions.Actions[NotifyActionEnum.AnswerCall].Text);
+        Assert.Equal("Opnemen", actions.Actions[NotifyActionEnum.AnswerCall].Text);
     }
 }

@@ -10,9 +10,6 @@ public class SlaapkamerCaitlyn : AreaBase
 {
     private readonly LightEntity light;
 
-    private const double minBrightness = 50;
-    private const double maxBrightness = 255;
-
     public SlaapkamerCaitlyn(IHaContext haContext, IScheduler scheduler, ILogger<SlaapkamerCaitlyn> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
@@ -25,6 +22,6 @@ public class SlaapkamerCaitlyn : AreaBase
 
     public override void ButtonPressed(ButtonEvent buttonEvent)
     {
-        lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, minBrightness, maxBrightness);
+        ButtonByDaylight(buttonEvent, light, Settings.BrightnessByDaylight.SlaapkamerCaitlynDark, Settings.BrightnessByDaylight.SlaapkamerCaitlynBright);
     }
 }

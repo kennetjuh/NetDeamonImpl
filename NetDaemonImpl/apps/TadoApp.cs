@@ -10,7 +10,7 @@ using System.Reactive.Subjects;
 namespace NetDaemonImpl.apps;
 
 /// <summary>
-/// Keeps the dropdown Tado schedule (owner's names) and tado's own schedule type of the Keuken zone in step.
+/// Keeps the dropdown Heating mode (owner's names) and tado's own schedule type of the Keuken zone in step.
 /// Choosing a name sets tado's schedule type; a change made in the tado app sets the dropdown.
 /// The dropdown also has Away (tado's away mode for the whole home) and fixed temperatures (a manual temperature without end).
 /// They stay until something else is chosen, also over a restart; choosing a schedule ends them.
@@ -34,6 +34,9 @@ public class TadoApp : MyNetDaemonBaseApp
     /// <summary>The option for tado's away mode.</summary>
     public const string Away = "Away";
 
+    /// <summary>The Dutch name of an option for notifications and the picture. The other options are the owner's own names.</summary>
+    public static string DisplayName(string option) => option == Away ? "Afwezig" : option;
+
     /// <summary>Options with a fixed temperature.</summary>
     public static readonly IReadOnlyDictionary<string, double> Temperatures = new Dictionary<string, double>
     {
@@ -54,7 +57,7 @@ public class TadoApp : MyNetDaemonBaseApp
     private string _current;
     private readonly SelectEntity _presence;
     private readonly SelectEntity _tadoMode;
-    private readonly SelectSetting _setting = Settings.Heating.TadoSchedule;
+    private readonly SelectSetting _setting = Settings.Heating.Mode;
     private readonly Subject<Unit> _fetchPlans = new();
     private readonly SerialDisposable _afterSwitchPoint = new();
 

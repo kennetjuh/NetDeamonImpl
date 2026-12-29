@@ -30,34 +30,23 @@ public class TimerApp : MyNetDaemonBaseApp
              {
                  if (x.New?.State == "idle")
                  {
-                     _entities.MediaPlayer.Speakers.VolumeSet(0.7);
+                     _entities.MediaPlayer.Speakers.VolumeSet(_settingsProvider.Get(Settings.Speakers.VolumeAfterPlaying) / 100);
                  }
              });
 
-        var motionSensors = new Dictionary<BinarySensorEntity, string>
-        {
-            { _entities.BinarySensor.MotionInkom, "00:15:8D:00:06:59:D5:E9" },
-            { _entities.BinarySensor.MotionKeuken, "00:15:8D:00:06:5A:27:10" },
-            { _entities.BinarySensor.MotionEetkamer, "00:15:8D:00:01:DA:49:DE" },
-            { _entities.BinarySensor.MotionVeranda, "00:15:8D:00:01:AB:FD:C6" }
-        };
+        BinarySensorEntity[] motionSensors =
+        [
+            _entities.BinarySensor.MotionInkom,
+            _entities.BinarySensor.MotionKeuken,
+            _entities.BinarySensor.MotionEetkamer,
+            _entities.BinarySensor.MotionVeranda,
+        ];
 
         foreach (var sensor in motionSensors)
         {
-            sensor.Key.StateChanges()
+            sensor.StateChanges()
                 .WhenStateIsFor(x => x?.State == "on", TimeSpan.FromSeconds(2), scheduler)
-            .Subscribe(x =>
-            {
-                _services.Zha.SetZigbeeClusterAttribute(new ZhaSetZigbeeClusterAttributeParameters()
-                {
-                    Ieee = sensor.Value,
-                    EndpointId = 1,
-                    ClusterId = 1280,
-                    ClusterType = "in",
-                    Attribute = 2,
-                    Value = "0"
-                });
-            });
+                .Subscribe(_ => ResetOccupancy(sensor));
         }
 
         _haContext.Events
@@ -79,7 +68,7 @@ public class TimerApp : MyNetDaemonBaseApp
                 }
             });
 
-        // The sleep timers are started and cancelled from the dashboard (buttons on lovelace-lampen/bedden).
+        // The sleep timers are started and cancelled from the dashboard (HomeControl, view Boven, and Kids).
         // This app only turns the beds off when a timer finishes (see timer.finished above).
 
         //_entities.InputNumber.Sleeptimerkids.StateChanges()
@@ -98,6 +87,29 @@ public class TimerApp : MyNetDaemonBaseApp
         //            _entities.Timer.Sleeptimerkids.Start((x.New!.State! * 60).ToString());
         //        }
         //    });
+    }
+
+    /// <summary>
+    /// Resets the occupancy of a motion sensor, so it reports the next motion at once.
+    /// The Zigbee address comes from the device in Home Assistant, so a replaced sensor only needs the same entity name.
+    /// </summary>
+    private void ResetOccupancy(BinarySensorEntity sensor)
+    {
+        var ieee = sensor.Registration?.Device?.Identifiers?.Where(x => x.Item1 == "zha").Select(x => x.Item2).FirstOrDefault();
+        if (ieee is null)
+        {
+            _logger.LogWarning("{Sensor} has no ZHA device: occupancy not reset", sensor.EntityId);
+            return;
+        }
+        _services.Zha.SetZigbeeClusterAttribute(new ZhaSetZigbeeClusterAttributeParameters()
+        {
+            Ieee = ieee,
+            EndpointId = 1,
+            ClusterId = 1280,
+            ClusterType = "in",
+            Attribute = 2,
+            Value = "0"
+        });
     }
 
     private record TimerFinishedDataElement

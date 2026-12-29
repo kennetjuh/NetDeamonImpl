@@ -1,3 +1,4 @@
+using NetDaemonInterface;
 using NetDaemonInterface.Buttons;
 using Moq;
 using NetDaemon.HassModel.Entities;
@@ -15,8 +16,11 @@ public class WoonkamerTest : TestBase
 {
     private readonly Subject<ButtonEvent> buttonSubject = new();
 
-    private void SetupMocks()
+    private void SetupMocks(double open = 90, double closed = 25)
     {
+        // Conditional: only the tests of the curtains use them
+        SettingsProviderMock.When(() => true).Setup(x => x.Get(Settings.Curtains.PositionButtonUp)).Returns(open);
+        SettingsProviderMock.When(() => true).Setup(x => x.Get(Settings.Curtains.PositionButtonDown)).Returns(closed);
         DeconzButtonEventsMock.Setup(x => x.Event).Returns(buttonSubject);
         LightControlMock.Setup(x => x.AddMaxWhiteLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBureau.EntityId)));
         LightControlMock.Setup(x => x.AddMaxWhiteLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.WoonkamerBank.EntityId)));
@@ -225,6 +229,27 @@ public class WoonkamerTest : TestBase
 
     private void VerifyMoves(Times times) =>
         HaMock.Verify(x => x.CallService("cover", "set_cover_position", It.IsAny<ServiceTarget>(), It.IsAny<object>()), times);
+
+    [Theory]
+    [InlineData(50, ButtonEventType.up_open, 80)]
+    [InlineData(80, ButtonEventType.up_open, 100)] // already open: completely open
+    [InlineData(90, ButtonEventType.up_open, 80)] // the default is not special any more
+    [InlineData(50, ButtonEventType.down_close, 10)]
+    public void Woonkamer_GordijnButton_UsesThePositionsOfTheSettings(int from, ButtonEventType press, int expected)
+    {
+        // Arrange
+        ResetAllMocks();
+        SetupMocks(open: 80, closed: 10);
+        HaMock.Setup(x => x.CallService("cover", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()));
+        SetPositions(from, from, from, from);
+        Context.GetApp<Woonkamer>();
+
+        // Act
+        PressGordijn(press);
+
+        // Assert
+        VerifyMovedOnlyTo(expected);
+    }
 
     [Fact]
     public void Woonkamer_GordijnButton_UpAt90_MovesTo100()

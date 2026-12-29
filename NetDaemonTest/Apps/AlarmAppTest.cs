@@ -50,13 +50,13 @@ public class AlarmAppTest : TestBase
         ResetAllMocks();
         storedState = state;
         HaMock.Setup(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget?>(), It.IsAny<object?>()));
-        HaMock.Object.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState { State = dayNight });
+        HaMock.Object.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState { State = dayNight });
         SettingsProviderMock.Setup(x => x.Get(It.IsAny<NumberSetting>())).Returns<NumberSetting>(s => s.Default);
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns(() => storedState);
         SettingsProviderMock.Setup(x => x.Changes(Settings.Alarm.State)).Returns(alarmStateChanges);
         HouseStateEventsMock.Setup(x => x.Event).Returns(houseStateEvents);
         NotifyMock.Setup(x => x.ActionPressed).Returns(actionPressed);
-        NotifyMock.Setup(x => x.NotifyHouse(It.IsAny<string>()));
+        NotifyMock.Setup(x => x.NotifyHouseAlarm(It.IsAny<string>()));
         NotifyMock.Setup(x => x.NotifyGsmAlarm());
         NotifyMock.Setup(x => x.NotifyAlarm(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()));
         AlarmImageCreatorMock.Setup(x => x.CreateAsync()).ReturnsAsync(Image);
@@ -225,9 +225,9 @@ public class AlarmAppTest : TestBase
         Assert.Equal(["Triggering", "Triggered"], StoredStates());
         Assert.Contains(Calls(), c => c.Entity == Entities.Select.SireneVolume.EntityId && Equals(((SelectSelectOptionParameters)c.Data!).Option, "HIGH"));
         Assert.Equal("light_voice", Siren().Last());
-        NotifyMock.Verify(x => x.NotifyHouse("Alarm geactiveerd!"));
+        NotifyMock.Verify(x => x.NotifyHouseAlarm("Alarm geactiveerd!"));
         NotifyMock.Verify(x => x.NotifyGsmAlarm());
-        NotifyMock.Verify(x => x.NotifyAlarm("Alarm triggered", It.Is<string>(m => m.StartsWith("Test sensor at ")), Image));
+        NotifyMock.Verify(x => x.NotifyAlarm("Alarm gaat af!", It.Is<string>(m => m.StartsWith("Test sensor om ")), Image));
 
         // The lights keep flashing, the siren is not muted by the beeps any more
         var flashes = LightCalls(Entities.Light.Inkom.EntityId).Count;
@@ -252,7 +252,7 @@ public class AlarmAppTest : TestBase
         Assert.Equal(["Disarmed"], StoredStates());
         Assert.Equal("mute", Siren().First());
         Assert.Contains(Calls(), c => c.Domain == "scene" && c.Service == "turn_on");
-        NotifyMock.Verify(x => x.NotifyAlarm("Alarm disarmed", It.Is<string>(m => m.StartsWith("Test sensor, disarmed at ")), Image));
+        NotifyMock.Verify(x => x.NotifyAlarm("Alarm uitgezet", It.Is<string>(m => m.StartsWith("Test sensor, uitgezet om ")), Image));
         Advance(TimeSpan.FromMilliseconds(500));
         Assert.Equal(["mute", "light_voice", "mute", "light_voice", "mute"], Siren());
 
@@ -344,7 +344,7 @@ public class AlarmAppTest : TestBase
 
         // Assert
         NotifyMock.Verify(x => x.NotifyGsmAlarm());
-        NotifyMock.Verify(x => x.NotifyAlarm("Alarm triggered", It.IsAny<string>(), Image));
+        NotifyMock.Verify(x => x.NotifyAlarm("Alarm gaat af!", It.IsAny<string>(), Image));
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public class AlarmAppTest : TestBase
         alarmStateChanges.OnNext("Triggered");
 
         // Assert
-        NotifyMock.Verify(x => x.NotifyAlarm("Alarm triggered", It.IsAny<string>(), null));
+        NotifyMock.Verify(x => x.NotifyAlarm("Alarm gaat af!", It.IsAny<string>(), null));
     }
 
     [Fact]
@@ -375,7 +375,7 @@ public class AlarmAppTest : TestBase
         picture.SetResult(Image);
 
         // Assert
-        NotifyMock.Verify(x => x.NotifyAlarm("Alarm disarmed", It.IsAny<string>(), It.IsAny<string?>()));
-        NotifyMock.Verify(x => x.NotifyAlarm("Alarm triggered", It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
+        NotifyMock.Verify(x => x.NotifyAlarm("Alarm uitgezet", It.IsAny<string>(), It.IsAny<string?>()));
+        NotifyMock.Verify(x => x.NotifyAlarm("Alarm gaat af!", It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
     }
 }

@@ -112,6 +112,8 @@ public class TestContext : IServiceProvider
 
         _serviceCollection.AddSingleton(Options.Create(new ThinginoSettings()));
 
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<RadioApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<RadioApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<ScootmobielApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<ScootmobielApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<AlarmApp>>());
@@ -119,6 +121,15 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddSingleton(_ => new Mock<IAlarmImageCreator>(MockBehavior.Strict));
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<IAlarmImageCreator>>().Object);
 
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<WasteApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<WasteApp>>>().Object);
+        _serviceCollection.AddSingleton<WasteCalendarFake>();
+        _serviceCollection.AddTransient<IWasteCalendar>(s => s.GetRequiredService<WasteCalendarFake>());
+
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<VacuumApp>>());
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<PrinterApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<VacuumApp>>>().Object);
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<PrinterApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<Camera>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<Camera>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<CameraActionsApp>>());

@@ -11,9 +11,6 @@ public class Halboven : AreaBase
     private readonly LightEntity light;
     private readonly LightEntity light1;
 
-    private const double minBrightness = 1;
-    private const double maxBrightness = 255;
-
     public Halboven(IHaContext haContext, IScheduler scheduler, ILogger<Halboven> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
@@ -26,7 +23,7 @@ public class Halboven : AreaBase
 
     public override void ButtonPressed(ButtonEvent buttonEvent)
     {
-        lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, minBrightness, maxBrightness);
-        lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light1, minBrightness, maxBrightness);
+        ButtonByDaylight(buttonEvent, light, Settings.BrightnessByDaylight.HalBovenDark, Settings.BrightnessByDaylight.HalBovenBright);
+        ButtonByDaylight(buttonEvent, light1, Settings.BrightnessByDaylight.HalBovenDark, Settings.BrightnessByDaylight.HalBovenBright);
     }
 }

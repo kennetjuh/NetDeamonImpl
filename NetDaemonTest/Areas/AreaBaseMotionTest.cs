@@ -27,9 +27,9 @@ public class AreaBaseMotionTest : TestBase
         DeconzButtonEventsMock.Setup(x => x.Event).Returns(buttonSubject);
         HouseStateEventsMock.Setup(x => x.Event).Returns(houseStateSubject);
         DelayProviderMock.Setup(x => x.MotionClear).Returns(motionClear);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Motion.BrightnessKeuken)).Returns(20);
-        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new() { State = HouseStateEnum.Awake.ToString() });
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new() { State = DayNightEnum.Night.ToString() });
+        SettingsProviderMock.Setup(x => x.Get(Settings.BrightnessFixed.MotionKeukenAndEiland)).Returns(20);
+        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new() { State = HouseStateEnum.Home.ToString() });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new() { State = DayNightEnum.Night.ToString() });
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(true);
         return Context.GetApp<Keuken>();
     }
@@ -90,7 +90,7 @@ public class AreaBaseMotionTest : TestBase
         Motion("off");
 
         // Act - a new house state (for example a button at the door) resets the area to idle
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue)));
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue)));
         Motion("on");
 
         // Assert - motion works again right away
@@ -102,7 +102,7 @@ public class AreaBaseMotionTest : TestBase
     {
         // Arrange
         var app = CreateKeuken(TimeSpan.FromHours(1));
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new() { State = DayNightEnum.Day.ToString() });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new() { State = DayNightEnum.Day.ToString() });
 
         // Act
         Motion("on");
@@ -219,7 +219,7 @@ public class AreaBaseMotionTest : TestBase
         Motion("off");
 
         // Act - the house state decides about the lights now
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue)));
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue)));
         Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
 
         // Assert
@@ -269,7 +269,7 @@ public class AreaBaseMotionTest : TestBase
     {
         // Arrange - only between 0 and 1 the light is dimmed further with a colour
         var app = CreateKeuken(TimeSpan.FromMinutes(1));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Motion.BrightnessKeuken)).Returns(brightness);
+        SettingsProviderMock.Setup(x => x.Get(Settings.BrightnessFixed.MotionKeukenAndEiland)).Returns(brightness);
 
         // Act
         Motion("on");
@@ -314,13 +314,13 @@ public class AreaBaseMotionTest : TestBase
     public void MotionLightsOff_NoLightsOnMotion_OnAgainWorks()
     {
         CreateKeuken(TimeSpan.FromMinutes(1));
-        SetToggle(Settings.Motion.Lights, false);
+        SetToggle(Settings.Motion.LightsIndoors, false);
 
         Motion("on");
         Motion("off");
         VerifyKeuken(20, Times.Never());
 
-        SetToggle(Settings.Motion.Lights, true);
+        SetToggle(Settings.Motion.LightsIndoors, true);
         Motion("on");
         VerifyKeuken(20, Times.Once());
     }
@@ -332,7 +332,7 @@ public class AreaBaseMotionTest : TestBase
         Motion("on");
         Motion("off");
 
-        SetToggle(Settings.Motion.Lights, false);
+        SetToggle(Settings.Motion.LightsIndoors, false);
         VerifyKeuken(0, Times.Once());
 
         // The off delay that was running does not turn it off again
@@ -347,7 +347,7 @@ public class AreaBaseMotionTest : TestBase
         PressButton();
         HaMock.TriggerStateChange(Entities.Light.LightKeuken.EntityId, new() { State = "on" });
 
-        SetToggle(Settings.Motion.Lights, false);
+        SetToggle(Settings.Motion.LightsIndoors, false);
 
         VerifyKeuken(0, Times.Never());
     }

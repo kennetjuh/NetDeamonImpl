@@ -9,7 +9,7 @@ using System.Reactive.Subjects;
 namespace NetDaemonImpl.IObservable
 {
     /// <summary>
-    /// House state from the House buttons (Inkom and Voordeur): single = Awake, double = Away.
+    /// House state from the House buttons (Inkom and Voordeur): single = Home, double = Away.
     /// Long press on Inkom = Away and arm the alarm; long press on Voordeur = Sleeping and arm the alarm.
     /// </summary>
     public class HouseStateEvents : IHouseStateEvents
@@ -37,7 +37,7 @@ namespace NetDaemonImpl.IObservable
                 switch (x.Event)
                 {
                     case ButtonEventType.Single:
-                        _subject.OnNext(new HouseStateEvent(HouseStateEnum.Awake, x));
+                        _subject.OnNext(new HouseStateEvent(HouseStateEnum.Home, x));
                         break;
                     case ButtonEventType.Double:
                         _subject.OnNext(new HouseStateEvent(HouseStateEnum.Away, x));

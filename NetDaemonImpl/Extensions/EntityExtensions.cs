@@ -1,4 +1,5 @@
 ﻿using NetDaemon.HassModel.Entities;
+using NetDaemonInterface;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -76,6 +77,15 @@ namespace NetDaemonImpl.Extensions
         public static bool IsOff(this InputBooleanEntity x)
         {
             return x.State == "off";
+        }
+
+        /// <summary>Plays a radio station. The volume does not change.</summary>
+        public static void PlayRadio(this MediaPlayerEntity target, RadioStation station)
+        {
+            target.PlayMedia(new MediaPlayerPlayMediaParameters
+            {
+                Media = new { media_content_id = station.Url, media_content_type = station.ContentType },
+            });
         }
 
         public static void SetDatetime(this InputDatetimeEntity target, string? date = null, string? time = null, string? datetime = null, long? timestamp = null)
