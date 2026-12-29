@@ -21,6 +21,8 @@ public class PrinterAppTest : TestBase
     private const string House = "input_text.housestate";
 
     private const string Buffer = "0700_4000_0002_0001";
+    private const string BufferHtA = "1800_4000_0002_0001";
+    private const string BufferHtB = "1801_4000_0002_0001";
     private const string UsbDrive = "0500_0300_0002_0056";
     private const string Runout = "0700_2000_0002_0001";
     private const string Clog = "0300_8003";
@@ -239,7 +241,7 @@ public class PrinterAppTest : TestBase
 
         Set(Status, "failed");
         Wait(5);
-        SetErrors(Buffer, Clog, UsbDrive);
+        SetErrors(Buffer, BufferHtA, BufferHtB, Clog, UsbDrive);
         Wait(120);
 
         Assert.Equal($"Minecraft Skeleton Horse Skeleton\nText {Clog}", _messages.Single().Message);

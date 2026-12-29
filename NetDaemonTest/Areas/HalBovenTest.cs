@@ -9,7 +9,7 @@ using Xunit;
 
 namespace NetDaemonTest.Areas;
 
-public class HalbovenTest : TestBase
+public class HalBovenTest : TestBase
 {
     private readonly Subject<ButtonEvent> buttonSubject = new();
 
@@ -19,7 +19,7 @@ public class HalbovenTest : TestBase
     }
 
     [Fact]
-    public void Halboven_SingleClick_VerifyCalls()
+    public void HalBoven_SingleClick_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -27,7 +27,7 @@ public class HalbovenTest : TestBase
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Single, It.Is<LightEntity>(l => l.EntityId == Entities.Light.HalBoven.EntityId), 1, 255)).Returns(true);
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Single, It.Is<LightEntity>(l => l.EntityId == Entities.Light.HalBovenZij.EntityId), 1, 255)).Returns(true);
 
-        var app = Context.GetApp<Halboven>();
+        var app = Context.GetApp<HalBoven>();
 
         // Act
         buttonSubject.OnNext(new ButtonEvent(ButtonAreas.HalBoven.HalBoven1, ButtonEventType.Single, DateTime.MinValue));
@@ -37,7 +37,7 @@ public class HalbovenTest : TestBase
     }
 
     [Fact]
-    public void Halboven_DoubleClick_VerifyCalls()
+    public void HalBoven_DoubleClick_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -45,7 +45,7 @@ public class HalbovenTest : TestBase
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Double, It.Is<LightEntity>(l => l.EntityId == Entities.Light.HalBoven.EntityId), 1, 255)).Returns(true);
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Double, It.Is<LightEntity>(l => l.EntityId == Entities.Light.HalBovenZij.EntityId), 1, 255)).Returns(true);
 
-        var app = Context.GetApp<Halboven>();
+        var app = Context.GetApp<HalBoven>();
 
         // Act
         buttonSubject.OnNext(new ButtonEvent(ButtonAreas.HalBoven.HalBoven2, ButtonEventType.Double, DateTime.MinValue));
@@ -55,7 +55,7 @@ public class HalbovenTest : TestBase
     }
 
     [Fact]
-    public void Halboven_LongPress_VerifyCalls()
+    public void HalBoven_LongPress_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -63,7 +63,7 @@ public class HalbovenTest : TestBase
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.LongPress, It.Is<LightEntity>(l => l.EntityId == Entities.Light.HalBoven.EntityId), 1, 255)).Returns(true);
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.LongPress, It.Is<LightEntity>(l => l.EntityId == Entities.Light.HalBovenZij.EntityId), 1, 255)).Returns(true);
 
-        var app = Context.GetApp<Halboven>();
+        var app = Context.GetApp<HalBoven>();
 
         // Act
         buttonSubject.OnNext(new ButtonEvent(ButtonAreas.HalBoven.HalBoven3, ButtonEventType.LongPress, DateTime.MinValue));

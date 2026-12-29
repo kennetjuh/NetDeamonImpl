@@ -4,12 +4,12 @@
  * Installed as /config/www/dashboard-cards/bambuddy-cards.js, see README.md in this folder.
  *
  * type: custom:bambuddy-queue-card     # the first waiting prints with Start and Cancel; hidden while the queue is empty
- * max: 3                               # optional, prints to show; the others are one line
+ * max: 3                               # optional, prints to show, default the setting; the others are one line
  * more_path: /dashboard/queue          # optional, page that opens with a tap on that line
  * bambuddy_url: https://bambuddy.example   # optional, adds Open in 3D to the picture that opens with a tap on a print
  *
  * type: custom:bambuddy-queue-manager-card   # printer state, all waiting prints with order and slots, last prints
- * units: [32]                                # optional, AMS units to choose slots from (0 = AMS A, 32 = AMS 3H)
+ * units: [32]                                # optional, AMS units to choose slots from (0 = AMS A, 32 = AMS 3H, 128 = AMS HT A); only connected units show
  * bambuddy_url: https://bambuddy.example     # optional, adds Open in 3D to the picture that opens with a tap.
  *                                            # In a dialog when both use the same domain; Bambuddy must allow that (TRUSTED_FRAME_ORIGINS)
  *
@@ -19,6 +19,12 @@
  * units: [32, 0]                       # optional, order of the AMS units
  * materials: [PLA, PETG]               # optional, materials the swatch maker has a profile for
  * queue_path: /dashboard/queue         # optional, page to open afterwards
+ *
+ * type: custom:bambuddy-look-card      # samples of all looks, next to their settings
+ *
+ * How it looks and what shows are settings (input_*.card_*), on the dashboard Card settings.
+ * A spool shows all its colours and its type (dual colour, gradient, silk, translucent and so on), as saved in Bambuddy.
+ * That also happens in the printer card of the BamBuddy integration, which itself shows one colour: see "The printer card" below.
  */
 const STYLE = `
   :host([hidden]), [hidden] { display: none !important; }
@@ -32,7 +38,9 @@ const STYLE = `
   button:disabled { opacity: 0.45; cursor: default; }
   button.primary, button.on { color: var(--text-primary-color, #fff); background: var(--primary-color); }
   button.danger { color: #fff; background: var(--error-color); }
-  .swatch { flex: none; width: 22px; height: 22px; border-radius: 6px; box-sizing: border-box; border: 1px solid var(--divider-color); }
+  .swatch { flex: none; width: var(--size, var(--card-swatch-size, 22px)); height: var(--size, var(--card-swatch-size, 22px)); border-radius: var(--card-swatch-rounding, 27%); box-sizing: border-box; border: 1px solid var(--divider-color); }
+  .swatches { display: flex; flex: none; flex-wrap: wrap; gap: 2px; max-width: calc(var(--card-swatch-size, 22px) * 2.1); }
+  .swatches .swatch:not(:only-child) { --size: calc(var(--card-swatch-size, 22px) * 0.64); }
   .text { flex: 1; min-width: 0; line-height: 17px; }
   .name { font-size: 14px; font-weight: 700; }
   .sub { font-size: 12px; color: var(--secondary-text-color); }
@@ -63,19 +71,17 @@ const STYLE = `
   dialog.video .actions { flex-wrap: nowrap; }
   dialog.video { width: min(900px, calc(100vw - 24px)); }
   .large { display: flex; align-items: center; justify-content: center; min-height: 80px; border-radius: 12px; font-size: 14px; color: var(--secondary-text-color); background: rgba(127, 127, 127, 0.12); }
-  .large img { width: min(100%, calc(100dvh - 160px)); aspect-ratio: 1; object-fit: contain; }
-  a.button { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13px; text-decoration: none; color: var(--text-primary-color, #fff); background: var(--primary-color); }
-  a.plain { color: var(--primary-text-color); background: rgba(127, 127, 127, 0.18); }
+  .large img { width: min(100%, calc(100dvh - 190px)); aspect-ratio: 1; object-fit: contain; }
   .line { display: flex; align-items: flex-end; gap: 6px; }
   .slots { display: flex; flex: 1; flex-wrap: wrap; gap: 4px; min-width: 0; }
   .slot { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 7px 0 5px; font-size: 12px; }
-  .slot .swatch, .choice .swatch { width: 18px; height: 18px; border-radius: 5px; }
+  .slot .swatch, .choice .swatch { --size: calc(var(--card-swatch-size, 22px) * 0.82); }
   .order { display: flex; flex: none; gap: 3px; }
   .order button { width: 30px; height: 32px; padding: 0; --mdc-icon-size: 20px; }
   .result { display: flex; align-items: center; gap: 4px; --mdc-icon-size: 16px; }
   .result ha-icon { flex: none; color: var(--error-color); }
   .completed .result ha-icon { color: var(--success-color, #4caf50); }
-  .large video { width: 100%; cursor: pointer; max-height: calc(100dvh - 180px); border-radius: 12px; }
+  .large video { width: 100%; cursor: pointer; max-height: calc(100dvh - 220px); border-radius: 12px; }
   .choices { display: grid; gap: 6px; }
   .choice { display: flex; align-items: center; gap: 8px; height: 40px; text-align: left; }
   .choice .text { overflow: hidden; text-overflow: ellipsis; }
@@ -96,19 +102,20 @@ const STYLE = `
   .grid button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: 0; background: none; text-align: left; }
   .grid button:active, .grid button:focus-visible { background: var(--secondary-background-color); }
   .low { color: var(--warning-color); }
+  .samples { display: flex; justify-content: space-between; padding: 8px 12px 6px; }
+  .samples div { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; line-height: 12px; color: var(--secondary-text-color); }
 
   input, select {
     box-sizing: border-box; height: 36px; padding: 0 10px; border: 1px solid var(--divider-color); border-radius: 8px;
     font-size: 14px; background: var(--card-background-color);
   }
   dialog {
-    box-sizing: border-box; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 14px; overflow: auto;
-    border: 0; border-radius: 16px; color: var(--primary-text-color); background: var(--card-background-color);
+    box-sizing: border-box; width: min(580px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); padding: 0 16px 16px; overflow: auto;
+    border: 0; border-radius: 24px; outline: none; color: var(--primary-text-color); background: var(--card-background-color);
   }
   dialog.viewer[open] { display: flex; flex-direction: column; width: min(1020px, calc(100vw - 16px)); max-width: none; height: calc(100dvh - 16px); max-height: none; padding: 0; overflow: hidden; }
-  .bar { display: flex; flex: none; align-items: center; gap: 8px; padding: 6px 8px 6px 4px; }
-  .bar .back { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: none; --mdc-icon-size: 24px; }
-  .bar .name { flex: 1; min-width: 0; }
+  dialog.viewer .top { margin: 0; }
+  dialog.viewer h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /*
    * The page of Bambuddy starts with its menu bar (50.4 px) and a bar with "Back to File Manager" (33.4 px): moved out of sight.
    * It leaves 13.6 px free at the bottom. From a width of 1024 px it has another layout, so the dialog stays narrower.
@@ -116,22 +123,44 @@ const STYLE = `
   .crop { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   iframe { position: absolute; top: -83.8px; left: 0; width: 100%; height: calc(100% + 97.4px); border: 0; }
   dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
-  h2 { margin: 0 0 10px; font-size: 17px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
+  /* The same sizes as the popups of Home Assistant */
+  .top { position: sticky; top: 0; z-index: 1; display: flex; flex: none; align-items: flex-start; margin: 0 -16px; padding: 10px 8px; background: var(--card-background-color); }
+  .top button, .top a { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: inherit; background: none; --mdc-icon-size: 24px; }
+  h2 { flex: 1; min-width: 0; margin: 0; padding: 12px 4px; font-size: 20px; font-weight: 500; line-height: 24px; overflow-wrap: anywhere; }
   p { margin: 0 0 10px; font-size: 14px; line-height: 19px; }
   .which { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .which button { height: 32px; padding: 0 10px; }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   label { display: block; font-size: 12px; line-height: 17px; color: var(--secondary-text-color); }
   label input, label select { display: block; width: 100%; }
-  label input[type="color"] { padding: 3px 6px; cursor: pointer; }
+  .colours { display: flex; gap: 6px; }
+  .colours .swatch { --size: 36px; }
+  .colours .inputs { display: grid; flex: 1; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 6px; min-width: 0; }
+  .colours input { width: 100%; padding: 3px; cursor: pointer; }
+  .colours button { flex: none; width: 36px; padding: 0; font-size: 18px; }
   .lookup { display: block; margin-top: 10px; font-size: 13px; color: var(--primary-color); }
   .wide { grid-column: 1 / -1; }
   dialog .error { margin-top: 8px; font-size: 13px; line-height: 17px; }
   .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
   .actions .first { margin-right: auto; }
+  /* On a phone at the bottom and as wide as the screen, as in Home Assistant */
+  @media (max-width: 600px) {
+    dialog, dialog:has(.large), dialog.video, dialog.viewer[open] { width: 100vw; max-width: none; margin-bottom: 0; border-radius: 24px 24px 0 0; }
+    dialog:not(.viewer) { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  }
 `;
-const REFRESH_MS = 30000;
-const LOW_GRAMS = 150;
+// The last known states, for the settings of dashboard Card settings
+let states = {};
+let settings = "";
+/** A setting, or the default while it does not exist. */
+function setting(id, fallback) {
+  const value = states[id]?.state;
+  if (value === undefined || value === "unavailable" || value === "unknown") return fallback;
+  return typeof fallback === "number" ? Number(value) : typeof fallback === "boolean" ? value === "on" : value;
+}
+const toggle = (name, fallback = true) => setting(`input_boolean.card_${name}`, fallback);
+const number = (name, fallback) => setting(`input_number.card_${name}`, fallback);
+const isSetting = (id) => /^input_\w+\.card_/.test(id);
 
 function create(tag, className, ...children) {
   const el = document.createElement(tag);
@@ -147,11 +176,130 @@ function createButton(text, className, onClick) {
   return el;
 }
 
-function createSwatch(...colors) {
+/** An icon without text, for the header of a popup. */
+function createOption(label, name, onClick) {
+  const icon = create("ha-icon");
+  icon.icon = name;
+  const el = create(onClick ? "button" : "a", "", icon);
+  if (onClick) el.addEventListener("click", onClick);
+  el.title = label;
+  el.setAttribute("aria-label", label);
+  return el;
+}
+
+function createSwatch(color) {
   const el = create("span", "swatch");
-  const valid = colors.filter((color) => /^#[0-9a-f]{6}$/i.test(color));
-  const part = 100 / valid.length;
-  if (valid.length) el.style.background = `linear-gradient(90deg, ${valid.map((color, i) => `${color} ${i * part}% ${(i + 1) * part}%`).join(", ")})`;
+  if (/^#[0-9a-f]{6}/i.test(color)) el.style.background = color.slice(0, 7);
+  return el;
+}
+
+const RAINBOW = ["#e53935", "#fb8c00", "#fdd835", "#43a047", "#1e88e5", "#8e24aa"];
+// The types of Bambuddy (effect_type), with the names in the popup
+const TYPES = {
+  "": "Plain", silk: "Silk", matte: "Matte", translucent: "Translucent (clear)", "dual-color": "Dual colour", "tri-color": "Tri colour", gradient: "Gradient",
+  multicolor: "Multicolour", rainbow: "Rainbow", wood: "Wood", glow: "Glow in the dark",
+};
+const MAX_COLOURS = 8;
+const stripe = (color) => `linear-gradient(115deg, transparent 25%, ${color} 48%, transparent 70%)`;
+const lines = (degrees, color) => `repeating-linear-gradient(${degrees}deg, ${color} 0 1px, transparent 1px 4px)`;
+const black = (percent) => `rgba(0, 0, 0, ${percent / 100})`;
+const white = (percent) => `rgba(255, 255, 255, ${percent / 100})`;
+/** Drawn on top of the colour, as strong as the setting. White on white and dark on dark do not show, so those are turned around. */
+const FINISH = {
+  silk: (light, strength = number("silk_strength", 65)) => (light > 235
+    ? `linear-gradient(115deg, ${black(strength * 0.43)} 15%, transparent 42%, transparent 54%, ${black(strength * 0.43)} 85%)` : stripe(white(strength))),
+  matte: (light, strength = number("matte_strength", 28)) => stripe(light < 50 ? white(strength * 0.7) : black(strength)),
+  wood: (light, strength = number("wood_strength", 35)) =>
+    `repeating-linear-gradient(90deg, ${black(strength)} 0 1px, transparent 1px 4px, ${black(strength / 2)} 4px 5px, transparent 5px 8px)`,
+  glow: (light, strength = number("glow_strength", 85)) => `radial-gradient(circle, ${white(strength)}, transparent 65%)`,
+};
+
+/** How light the colours are on average, from 0 (black) to 255 (white). */
+const lightness = (colors) => colors.reduce((sum, color) => {
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+  return sum + 0.3 * red + 0.59 * green + 0.11 * blue;
+}, 0) / colors.length;
+
+/**
+ * What comes on top of the colours. A spool has only one type, so silk or matte with more colours comes from the start of its name.
+ * Carbon and glass fibre come from the material: PLA-CF has crossed lines, PA-GF lines in one direction.
+ */
+function finish(spool, colors) {
+  const light = lightness(colors);
+  const type = FINISH[spool.effect_type] ? spool.effect_type : spool.color_name?.match(/^(silk|matte)\b/i)?.[1].toLowerCase();
+  const fibre = spool.material?.match(/-(CF|GF)/i)?.[1].toUpperCase();
+  const line = (light < 150 ? white : black)(number("fibre_strength", 35));
+  return [
+    ...(fibre ? [lines(45, line)] : []), ...(fibre === "CF" ? [lines(-45, line)] : []),
+    ...(type ? [FINISH[type](light)] : []),
+  ];
+}
+
+const left = (spool) => Math.max(0, Math.round(spool.label_weight - spool.weight_used));
+const totalLeft = (spools) => spools.reduce((sum, spool) => sum + left(spool), 0);
+
+/** The colour of a line that shows on these colours: light on dark ones, dark on light ones. */
+const lineOn = (colors, strength) => (lightness(colors) < 120 ? white : black)(strength);
+
+/** The part that is used, from the top: a little darker, with a thin line where the filament starts. Both are settings. */
+function usedPart(spools, colors) {
+  const full = spools.reduce((sum, spool) => sum + spool.label_weight, 0);
+  const used = full ? Math.round(100 - (100 * totalLeft(spools)) / full) : 0;
+  const dark = black(number("used_part_darker", 25));
+  const line = number("used_part_line", 70);
+  return used > 0 ? [`linear-gradient(${dark} calc(${used}% - 1px), ${line ? lineOn(colors, line) : dark} calc(${used}% - 1px) ${used}%, transparent ${used}%)`] : [];
+}
+
+/** The colours as saved: Bambuddy keeps two or more in extra_colors, and the first one also in rgba. */
+function spoolColours(spool) {
+  const extra = (spool.extra_colors ?? "").split(",").map((color) => `#${color.trim().replace("#", "").slice(0, 6)}`).filter((color) => /^#[0-9a-f]{6}$/i.test(color));
+  return extra.length > 1 ? extra : [`#${(spool.rgba ?? "808080").slice(0, 6)}`];
+}
+
+// The spools with filament left per product, kept by every call that gets the list
+let stock = new Map();
+function keepStock(spools) {
+  stock = new Map();
+  for (const spool of spools) if (!spool.archived_at && left(spool) > 0) stock.set(product(spool), [...(stock.get(product(spool)) ?? []), spool.id]);
+}
+
+/** A mark at the right in the full colour when there is another equal spool: a corner or a bar, by the setting. */
+function extraSpool(spool, colors, place) {
+  const has = spool.extra ?? (spool.id !== undefined && !spool.archived_at && stock.get(product(spool))?.some((id) => id !== spool.id));
+  const shape = { Corner: [135, 8], Bar: [90, 5] }[setting("input_select.card_extra_spool", "Corner")];
+  if (!has || !shape || !place || ["popup", "inventory"].includes(place)) return [];
+  const [degrees, size] = shape;
+  const color = colors.at(-1);
+  const line = lineOn([color], number("extra_spool_line", 35));
+  return [`linear-gradient(${degrees}deg, transparent calc(100% - ${size}px), ${line} calc(100% - ${size}px) calc(100% - ${size - 1.5}px), ${color} calc(100% - ${size - 1.5}px))`];
+}
+
+/**
+ * Draws the colours and the type of a spool as background pictures: the background colour itself stays as it is.
+ * With the place where it shows also what is used of the spool, or of all equal ones of a tile: a setting per place.
+ */
+function paintSpool(el, spool, place, spools = [spool]) {
+  const type = spool.effect_type;
+  const saved = spoolColours(spool);
+  const colors = type === "rainbow" && saved.length === 1 ? RAINBOW : saved;
+  const steps = colors.map((color, i) => `${color} ${(i * 100) / colors.length}% ${((i + 1) * 100) / colors.length}%`).join(", ");
+  const smooth = (list) => `linear-gradient(135deg, ${(list.length > 1 ? list : [list[0], list[0]]).join(", ")})`;
+  const layers = [...extraSpool(spool, colors, place), ...(place && toggle(`used_part_in_${place}`, !["popup", "inventory"].includes(place)) ? usedPart(spools, colors) : []), ...finish(spool, colors), ...(type === "translucent" ? [smooth(colors.map((color) => color + Math.round(255 - 2.55 * number("clear_strength", 50)).toString(16).padStart(2, "0"))), "repeating-conic-gradient(#8a8a8a 0 25%, #f5f5f5 0 50%)"]
+    : type === "multicolor" ? [`conic-gradient(${steps})`]
+    : type === "dual-color" || type === "tri-color" ? [`linear-gradient(90deg, ${steps})`]
+    : [smooth(colors)])];
+  const image = layers.join(", ");
+  // Only on a change: the printer card is painted again after each of its updates
+  if (el.dataset.paint === image && el.style.backgroundImage) return;
+  el.dataset.paint = image;
+  el.style.backgroundImage = image;
+  el.style.backgroundSize = layers.map((_, i) => (type === "translucent" && i === layers.length - 1 ? "8px 8px" : "auto")).join(", ");
+  el.style.backgroundOrigin = "border-box";
+}
+
+function createSpoolSwatch(place, ...spools) {
+  const el = create("span", "swatch");
+  paintSpool(el, spools[0], place, spools);
   return el;
 }
 
@@ -161,7 +309,10 @@ async function bambuddy(hass, service, data = {}) {
     type: "call_service", domain: "rest_command", service: `bambuddy_${service}`, service_data: data, return_response: true,
   });
   const { status, content } = result.response ?? {};
-  if (status >= 200 && status < 300) return content;
+  if (status >= 200 && status < 300) {
+    if (service === "list_spools") keepStock(content);
+    return content;
+  }
   const detail = content?.detail;
   const error = new Error(typeof detail === "string" ? detail : `Bambuddy did not accept it (${status ?? "no answer"})`);
   if (detail && typeof detail === "object" && !Array.isArray(detail)) error.detail = detail;
@@ -179,12 +330,14 @@ class BambuddyCard extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._card = document.createElement("ha-card");
     this._dialog = document.createElement("dialog");
+    // The popup itself gets the focus, not its first button
+    this._dialog.tabIndex = -1;
     this.shadowRoot.replaceChildren(create("style", "", STYLE), this._card, this._dialog);
     this._build();
   }
 
   connectedCallback() {
-    this._timer = setInterval(() => this._look(), 5000);
+    this._timer = setInterval(() => this._look(), 2500);
     this._look();
   }
 
@@ -194,11 +347,28 @@ class BambuddyCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    if (states !== hass.states) {
+      states = hass.states;
+      settings = Object.keys(states).filter(isSetting).map((id) => states[id].state).join();
+    }
+    if (this._settings !== settings) {
+      this._settings = settings;
+      this._changed();
+    }
     this._look();
   }
 
+  /** Another setting: load and show again right away. */
+  _changed() {
+    this._time = 0;
+  }
+
+  _every() {
+    return number("refresh_other", 30) * 1000;
+  }
+
   _look() {
-    if (!this._hass || !this._card || document.hidden || this._dialog.open || this._busy || Date.now() - (this._time ?? 0) < (this._refreshMs ?? REFRESH_MS)) return;
+    if (!this._hass || !this._card || document.hidden || this._dialog.open || this._busy || Date.now() - (this._time ?? 0) < this._every()) return;
     this._refresh();
   }
 
@@ -212,9 +382,17 @@ class BambuddyCard extends HTMLElement {
     }
   }
 
+  /** The header as in the popups of Home Assistant: a cross, the title, and icons for what else is possible. */
+  _header(title, ...options) {
+    // A long name may break after a plus sign
+    return create("div", "top", createOption("Close", "mdi:close", () => this._dialog.close()), create("h2", "", title.replace(/\+/g, "+\u200b")), ...options);
+  }
+
   _open(...children) {
     this._dialog.replaceChildren(...children);
-    if (!this._dialog.open) this._dialog.showModal();
+    if (this._dialog.open) return;
+    this._dialog.showModal();
+    this._dialog.focus();
   }
 
   /** Runs a change from the dialog: closes it when Bambuddy accepted, otherwise shows the reason in it. */
@@ -227,7 +405,10 @@ class BambuddyCard extends HTMLElement {
       this._dialog.close();
       await this._refresh();
     } catch (error) {
-      if (!this._refused?.(error)) this._dialog.querySelector(".actions").before(create("div", "error", error.message ?? String(error)));
+      if (this._refused?.(error)) return;
+      const text = create("div", "error", error.message ?? String(error));
+      const actions = this._dialog.querySelector(".actions");
+      actions ? actions.before(text) : this._dialog.append(text);
     } finally {
       this._busy = false;
     }
@@ -235,7 +416,7 @@ class BambuddyCard extends HTMLElement {
 
   _question(title, text, label, className, work, back = () => this._dialog.close()) {
     this._open(
-      create("h2", "", title), create("p", "", text),
+      this._header(title), create("p", "", text),
       create("div", "actions", createButton("Back", "", back), createButton(label, className, () => this._run(work))),
     );
   }
@@ -249,15 +430,17 @@ function duration(seconds) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** Time, weight and material of a print, as far as the settings show them. */
+const jobFacts = (job, seconds) => [
+  toggle("print_time") && seconds && duration(seconds),
+  toggle("print_weight") && job.filament_used_grams && `${Math.round(job.filament_used_grams)} g`,
+  toggle("print_material") && job.filament_type,
+].filter(Boolean);
+
 /** What the queue cards share: a waiting print with its state, and starting and cancelling it. */
 class BambuddyJobsCard extends BambuddyCard {
   _text(job, state) {
-    const sub = create("div", "sub", [
-      job.print_time_seconds && duration(job.print_time_seconds),
-      job.filament_used_grams && `${Math.round(job.filament_used_grams)} g`,
-      job.filament_type,
-      state,
-    ].filter(Boolean).join(" · "));
+    const sub = create("div", "sub", [...jobFacts(job, job.print_time_seconds), state].filter(Boolean).join(" · "));
     const trouble = jobTrouble(job);
     if (trouble) {
       sub.classList.add("error");
@@ -313,17 +496,12 @@ class BambuddyJobsCard extends BambuddyCard {
     const frame = create("iframe");
     frame.src = url;
     frame.title = `3D view of ${jobName(job)}`;
-    const tab = create("a", "button plain", "New tab");
+    const tab = createOption("New tab", "mdi:open-in-new");
     tab.href = url;
     tab.target = "_blank";
     tab.rel = "noopener";
     tab.addEventListener("click", () => this._dialog.close());
-    const icon = create("ha-icon");
-    icon.icon = "mdi:arrow-left";
-    const back = createButton(icon, "back", () => this._dialog.close());
-    back.title = "Back";
-    back.setAttribute("aria-label", "Back");
-    this._open(create("div", "bar", back, create("div", "name", jobName(job)), tab), create("div", "crop", frame));
+    this._open(this._header(jobName(job), tab), create("div", "crop", frame));
     this._dialog.className = "viewer";
     // A step in the history, so the back button of the phone and the one inside the viewer close the dialog and not the page
     let stepped = true;
@@ -350,15 +528,12 @@ class BambuddyJobsCard extends BambuddyCard {
     return image ? cropped(image, pixels) : undefined;
   }
 
-  /** A dialog with the picture and a button for the 3D viewer. */
+  /** A dialog with the picture and an icon for the 3D viewer. */
   async _preview(job) {
     const picture = create("div", "large", "Loading…");
-    const actions = create("div", "actions", createButton("Close", "", () => this._dialog.close()));
     const url = this._viewer(job);
-    if (url) {
-      actions.append(this._link(create("a", "button primary", "Open in 3D"), job, url));
-    }
-    this._open(create("h2", "", jobName(job)), picture, actions);
+    const options = url ? [this._link(createOption("Open in 3D", "mdi:rotate-3d"), job, url)] : [];
+    this._open(this._header(jobName(job), ...options), picture);
     try {
       const image = await this._askPicture(job, 1080);
       if (!image) {
@@ -414,6 +589,21 @@ class BambuddyQueueCard extends BambuddyJobsCard {
 
   async _load() {
     this._jobs = await waiting(this._hass);
+    if (!this._jobs.length) return;
+    try {
+      this._loaded = new Map((await bambuddy(this._hass, "list_loaded_spools")).map((slot) => [trayNumber(slot.ams_id, slot.tray_id), slot.spool]));
+    } catch {
+      // Without the spools the colours of the file show
+      this._loaded = new Map();
+    }
+  }
+
+  /** One swatch per filament: the spool in the chosen slot, or the colours of the file while a slot has no spool. */
+  _colours(job) {
+    const spools = [...new Set((job.ams_mapping ?? []).filter((number) => number >= 0))].map((number) => this._loaded.get(number));
+    return create("span", "swatches", ...(spools.length && spools.every(Boolean)
+      ? spools.map((spool) => createSpoolSwatch("queue", spool))
+      : (job.filament_color ?? "").split(",").map((color) => createSwatch(color.trim()))));
   }
 
   _failed() {
@@ -430,9 +620,9 @@ class BambuddyQueueCard extends BambuddyJobsCard {
 
   _show() {
     this._hide(!this._jobs.length);
-    const max = this._config.max ?? 3;
+    const max = this._config.max ?? number("waiting_prints", 3);
     this._card.replaceChildren(...this._jobs.slice(0, max).map((job) => {
-      const look = createButton(createSwatch(...(job.filament_color ?? "").split(",")), "look", () => this._preview(job));
+      const look = createButton(this._colours(job), "look", () => this._preview(job));
       look.append(this._text(job, this._state(job)));
       look.title = "Show the picture";
       return create("div", "job", look, ...this._buttons(job));
@@ -456,8 +646,14 @@ class BambuddyQueueCard extends BambuddyJobsCard {
 
 // The numbers Bambuddy uses in a print for the slots: 0 to 15 for AMS A to D, 28 to 36 for the AMS 3H, 128 and up for an AMS HT
 const trayNumber = (ams, tray) => (ams === 32 ? 28 + tray : ams >= 128 ? ams + tray : ams * 4 + tray);
-const unitName = (ams) => (ams === 32 ? "3H" : ams >= 128 ? `HT ${ams - 127}` : `AMS ${String.fromCharCode(65 + ams)}`);
-const slotName = (ams, tray) => `${unitName(ams)} slot ${tray + 1}`;
+const letter = (index) => String.fromCharCode(65 + index);
+const unitName = (ams) => (ams === 32 ? "3H" : ams >= 128 ? `HT ${letter(ams - 128)}` : `AMS ${letter(ams)}`);
+// An AMS HT has one slot
+const slotName = (ams, tray) => (ams >= 128 ? unitName(ams) : `${unitName(ams)} slot ${tray + 1}`);
+const unitOfTray = (number) => (number >= 128 ? number : number >= 28 ? 32 : Math.floor(number / 4));
+
+/** The spools in the units that are connected now: Bambuddy remembers the spools of a disconnected unit. */
+const inPrinter = (loaded, status) => (status.ams?.length ? loaded.filter((slot) => status.ams.some((unit) => unit.id === slot.ams_id)) : loaded);
 
 /** The picture without its empty border: the slicer draws the whole plate, so a print can be very small in it. */
 async function cropped(source, pixels) {
@@ -490,11 +686,14 @@ async function cropped(source, pixels) {
 
 class BambuddyQueueManagerCard extends BambuddyJobsCard {
   _build() {
-    this._refreshMs = 10000;
     this._filaments = new Map();
     this._pictures = new Map();
     this._archives = new Map();
     this._card.append(create("div", "message", "Loading…"));
+  }
+
+  _every() {
+    return number("refresh_queue", 10) * 1000;
   }
 
   _failed(text) {
@@ -507,18 +706,18 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
       bambuddy(this._hass, "list_queue_history", { limit: 30 }),
     ]);
     const names = new Map(loaded.map((slot) => [trayNumber(slot.ams_id, slot.tray_id), spools.find((spool) => spool.id === slot.spool_id)]));
-    this._slots = new Map((status.ams ?? []).filter((unit) => unit.id < 4 || unit.id === 32).flatMap((unit) => unit.tray.map((tray, index) => {
+    this._slots = new Map((status.ams ?? []).filter((unit) => unit.id < 4 || unit.id === 32 || unit.id >= 128).flatMap((unit) => unit.tray.map((tray, index) => {
       const id = Number(tray.id ?? index);
       const spool = names.get(trayNumber(unit.id, id));
       return [trayNumber(unit.id, id), {
-        unit: unit.id, place: slotName(unit.id, id), type: tray.tray_type, color: `#${(tray.tray_color ?? "").slice(0, 6)}`,
+        unit: unit.id, place: slotName(unit.id, id), type: tray.tray_type, swatch: () => (spool ? createSpoolSwatch("queue", spool) : createSwatch(`#${tray.tray_color ?? ""}`)),
         spool: spool && { name: title(spool), left: left(spool) },
       }];
     })));
     this._jobs = jobs;
     this._status = status;
     // Taken out of the queue before it started: that was never a print
-    this._history = (history.items ?? []).filter((job) => job.started_at || !["cancelled", "skipped"].includes(job.status)).slice(0, 5);
+    this._history = (history.items ?? []).filter((job) => job.started_at || !["cancelled", "skipped"].includes(job.status)).slice(0, number("last_prints", 5));
     await Promise.all(jobs.map((job) => this._loadFilaments(job)));
     await Promise.all(this._history.map((job) => this._loadArchive(job)));
     this._loadPictures();
@@ -550,6 +749,10 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
         // The icon stays
       }
     }
+  }
+
+  _pictureOf(job) {
+    return toggle("print_picture") ? [this._picture(job)] : [];
   }
 
   _picture(job) {
@@ -643,15 +846,16 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
     // A long name may break after a plus sign
     const name = text.querySelector(".name");
     name.textContent = name.textContent.replace(/\+/g, "+\u200b");
-    return create("div", "print", create("div", "job", this._picture(job), text, ...this._buttons(job)), row);
+    return create("div", "print", create("div", "job", ...this._pictureOf(job), text, ...this._buttons(job)), row);
   }
 
   _slot(job, filament) {
     const number = job.ams_mapping?.[filament.slot_id - 1] ?? -1;
     const slot = this._slots.get(number);
-    const text = !slot ? `${filament.type} · chosen at start` : `${slot.place.replace(" slot ", "-")} ${slot.spool?.name ?? slot.type ?? "empty"}`;
-    const fits = !slot || slot.type === filament.type;
-    const button = createButton(createSwatch(slot?.type ? slot.color : filament.color), `slot${fits ? "" : " error"}`, () => this._choose(job, filament, number));
+    const gone = !slot && number >= 0 && this._slots.size > 0;
+    const text = gone ? `${unitName(unitOfTray(number))} not connected` : !slot ? `${filament.type} · chosen at start` : `${slot.place.replace(" slot ", "-")} ${slot.spool?.name ?? slot.type ?? "empty"}`;
+    const fits = slot ? slot.type === filament.type : !gone;
+    const button = createButton(slot?.type ? slot.swatch() : createSwatch(filament.color), `slot${fits ? "" : " error"}`, () => this._choose(job, filament, number));
     button.append(text);
     return button;
   }
@@ -668,14 +872,13 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
       await bambuddy(this._hass, "update_queue_item", { id: job.id, changes: { ams_mapping: mapping } });
     });
     this._open(
-      create("h2", "", `Slot for colour ${filament.slot_id}`),
+      this._header(`Slot for colour ${filament.slot_id}`),
       create("p", "", `${jobName(job)} needs ${Math.max(1, Math.round(filament.used_grams))} g ${filament.type}. `, choices.length ? "" : "No slot has this material.", createSwatch(filament.color)),
       create("div", "choices", ...choices.map(([number, slot]) => {
-        const button = createButton(createSwatch(slot.color), `choice${number === current ? " on" : ""}`, () => (number === current ? this._dialog.close() : pick(number)));
+        const button = createButton(slot.swatch(), `choice${number === current ? " on" : ""}`, () => (number === current ? this._dialog.close() : pick(number)));
         button.append(create("span", "text", [slot.place, slot.spool?.name ?? slot.type, slot.spool && `${slot.spool.left} g`].filter(Boolean).join(" · ")));
         return button;
       })),
-      create("div", "actions", createButton("Close", "", () => this._dialog.close())),
     );
     this._dialog.querySelector("p .swatch").style.cssText += "display: inline-block; vertical-align: middle;";
   }
@@ -724,11 +927,11 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
     const seconds = archive?.actual_time_seconds ?? job.print_time_seconds;
     const text = create("div", "text",
       create("div", "name", jobName(job).replace(/\+/g, "+\u200b")),
-      create("div", "sub", [seconds && duration(seconds), job.filament_used_grams && `${Math.round(job.filament_used_grams)} g`, job.filament_type].filter(Boolean).join(" · ")),
+      create("div", "sub", jobFacts(job, seconds).join(" · ")),
       create("div", "sub result", icon, [job.status !== "completed" && job.status, job.completed_at && when(job.completed_at)].filter(Boolean).join(" · ")));
     if (job.error_message) text.append(create("div", "sub error", job.error_message));
-    const row = create("div", "job", this._picture(job), text);
-    if (archive?.timelapse_path) row.append(createButton("Timelapse", "", () => this._timelapse(job)));
+    const row = create("div", "job", ...this._pictureOf(job), text);
+    if (archive?.timelapse_path && toggle("print_timelapse")) row.append(createButton("Timelapse", "", () => this._timelapse(job)));
     return create("div", `print ${job.status}`, row);
   }
 
@@ -736,7 +939,7 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
   async _timelapse(job) {
     const place = create("div", "large", "Loading…");
     const mine = () => this._dialog.open && place.isConnected;
-    this._open(create("h2", "", jobName(job)), place, create("div", "actions", createButton("Close", "primary", () => this._dialog.close())));
+    this._open(this._header(jobName(job)), place);
     try {
       const data = [];
       for (let part = 0, parts = 1; part < parts; part++) {
@@ -786,7 +989,7 @@ class BambuddyQueueManagerCard extends BambuddyJobsCard {
         requestAnimationFrame(follow);
       };
       video.addEventListener("click", toggle);
-      this._dialog.querySelector(".actions").prepend(control, slider);
+      this._dialog.append(create("div", "actions", control, slider));
       this._dialog.classList.add("video");
       place.replaceChildren(video);
       still();
@@ -810,21 +1013,20 @@ const FIELDS = [
   { key: "color_name", label: "Colour name", wide: true },
   { key: "brand", label: "Brand", choose: "New brand…" },
   { key: "material", label: "Material", choose: "New material…" },
-  { key: "color", label: "Colour", type: "color" },
+  { key: "effect_type", label: "Type" },
   { key: "left", label: "Left (g)", number: true },
   { key: "label_weight", label: "Full spool (g)", number: true },
   { key: "note", label: "Note" },
 ];
 
-const left = (spool) => Math.max(0, Math.round(spool.label_weight - spool.weight_used));
-const product = (spool) => [spool.brand, spool.material, spool.subtype, spool.color_name, spool.rgba].join("|").toLowerCase();
+const product = (spool) => [spool.brand, spool.material, spool.subtype, spool.color_name, spool.rgba, spool.extra_colors, spool.effect_type].join("|").toLowerCase();
 const kind = (spool) => [spool.brand, spool.material, spool.subtype].filter(Boolean).join(" ");
 const title = (spool) => spool.color_name || spool.note || `Spool ${spool.id}`;
-const hex = (spool) => `#${(spool.rgba ?? "808080").slice(0, 6)}`;
 
 class BambuddySpoolsCard extends BambuddyCard {
   _build() {
-    this._filter = "All";
+    // Until a filter is chosen here: the setting
+    this._filter = undefined;
     this._search = create("input");
     this._search.type = "search";
     this._search.placeholder = "Search a colour or brand";
@@ -836,9 +1038,9 @@ class BambuddySpoolsCard extends BambuddyCard {
   }
 
   async _load() {
-    const [spools, loaded] = await Promise.all([bambuddy(this._hass, "list_spools"), bambuddy(this._hass, "list_loaded_spools")]);
+    const [spools, loaded, status] = await Promise.all(["list_spools", "list_loaded_spools", "printer_status"].map((name) => bambuddy(this._hass, name)));
     this._spools = spools;
-    this._places = new Map(loaded.map((slot) => [slot.spool_id, `${slot.ams_id === 32 ? "3H" : `AMS ${String.fromCharCode(65 + slot.ams_id)}`} slot ${slot.tray_id + 1}`]));
+    this._places = new Map(inPrinter(loaded, status).map((slot) => [slot.spool_id, slotName(slot.ams_id, slot.tray_id)]));
   }
 
   _failed(text) {
@@ -852,37 +1054,41 @@ class BambuddySpoolsCard extends BambuddyCard {
     for (const { material } of active) counts.set(material, (counts.get(material) ?? 0) + 1);
     if (this._places.size) counts.set("In printer", active.filter((spool) => this._places.has(spool.id)).length);
     if (active.length < this._spools.length) counts.set("Archived", this._spools.length - active.length);
-    if (!counts.has(this._filter)) this._filter = "All";
+    const chosen = this._filter ?? setting("input_select.card_spools_open_with", "All");
+    const filter = counts.has(chosen) ? chosen : "All";
     this._filters.replaceChildren(...[...counts].map(([name, count]) => {
-      const button = createButton(`${name} ${count}`, name === this._filter ? "on" : "", () => { this._filter = name; this._show(); });
-      button.setAttribute("aria-pressed", String(name === this._filter));
+      const button = createButton(`${name} ${count}`, name === filter ? "on" : "", () => { this._filter = name; this._show(); });
+      button.setAttribute("aria-pressed", String(name === filter));
       return button;
     }));
 
     const words = this._search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const from = this._filter === "Archived" ? this._spools.filter((spool) => spool.archived_at) : active;
+    const from = filter === "Archived" ? this._spools.filter((spool) => spool.archived_at) : active;
     const groups = new Map();
     for (const spool of from) {
-      if (this._filter === "In printer" ? !this._places.has(spool.id) : !["All", "Archived", spool.material].includes(this._filter)) continue;
+      if (filter === "In printer" ? !this._places.has(spool.id) : !["All", "Archived", spool.material].includes(filter)) continue;
       const text = `${kind(spool)} ${spool.color_name ?? ""} ${spool.note ?? ""}`.toLowerCase();
       if (!words.every((word) => text.includes(word))) continue;
       const products = groups.get(kind(spool)) ?? new Map();
-      groups.set(kind(spool), products.set(product(spool), [...(products.get(product(spool)) ?? []), spool]));
+      const key = toggle("spools_combine_equal") ? product(spool) : spool.id;
+      groups.set(kind(spool), products.set(key, [...(products.get(key) ?? []), spool]));
     }
+    const byLeft = { "Least left": 1, "Most left": -1 }[setting("input_select.card_spools_sort", "Name")] ?? 0;
+    const order = (a, b) => byLeft * (totalLeft(a) - totalLeft(b)) || title(a[0]).localeCompare(title(b[0]));
     const sorted = [...groups].sort(([a], [b]) => a.localeCompare(b));
     this._list.replaceChildren(...sorted.flatMap(([name, products]) => [
       create("div", "group", name),
-      create("div", "grid", ...[...products.values()].sort((a, b) => title(a[0]).localeCompare(title(b[0]))).map((spools) => this._tile(spools))),
+      create("div", "grid", ...[...products.values()].sort(order).map((spools) => this._tile(spools))),
     ]));
     if (!sorted.length) this._list.append(create("div", "message", "No spools found"));
   }
 
   _tile(spools) {
-    const total = spools.reduce((sum, spool) => sum + left(spool), 0);
+    const total = totalLeft(spools);
     const places = spools.map((spool) => this._places.get(spool.id)).filter(Boolean);
     const facts = [spools.length > 1 && `${spools.length}×`, `${total} g`, ...places].filter(Boolean).join(" · ");
-    const el = create("button", "", createSwatch(hex(spools[0])), create("span", "text",
-      create("div", "name", title(spools[0])), create("div", `sub${total < LOW_GRAMS ? " low" : ""}`, facts)));
+    const el = create("button", "", createSpoolSwatch("spools", ...spools), create("span", "text",
+      create("div", "name", title(spools[0])), create("div", `sub${total < number("spools_low_below", 150) ? " low" : ""}`, facts)));
     // The spool in the printer first, then the one with the least left
     const order = [...spools].sort((a, b) => this._places.has(b.id) - this._places.has(a.id) || left(a) - left(b));
     el.addEventListener("click", () => (order[0].archived_at ? this._archived(order[0], order) : this._edit(order[0], order)));
@@ -898,9 +1104,14 @@ class BambuddySpoolsCard extends BambuddyCard {
 
   _form(values, extra = []) {
     const inputs = {};
-    const el = create("div", "fields", ...[...FIELDS, ...extra].map(({ key, label, type, number, choose, wide }) => {
+    const el = create("div", "fields", ...[...FIELDS, ...extra].map(({ key, label, number, choose, wide }) => {
+      if (key === "effect_type") {
+        inputs[key] = create("select");
+        inputs[key].append(...Object.entries(TYPES).map(([value, name]) => new Option(name, value)));
+        inputs[key].value = values[key] ?? "";
+        return create("label", "", label, inputs[key]);
+      }
       const input = create("input");
-      input.type = type ?? "text";
       input.autocomplete = "off";
       if (number) input.inputMode = "numeric";
       input.value = values[key] ?? "";
@@ -908,7 +1119,53 @@ class BambuddySpoolsCard extends BambuddyCard {
       const field = create("label", wide ? "wide" : "", label, ...(choose ? [this._select(input, key, label, choose)] : []), input);
       return field;
     }));
+    const { row, value } = this._colours(spoolColours(values), inputs);
+    inputs.colours = value;
+    el.firstElementChild.after(row);
     return { el, inputs };
+  }
+
+  /** The colours of a spool with buttons for more and less. The type follows the number of colours, and the other way round. */
+  _colours(colors, { effect_type: type, color_name: name, material, label_weight: full, left: rest }) {
+    const value = { get value() { return colors.join(","); } };
+    const swatch = create("span", "swatch");
+    const list = create("div", "inputs");
+    const paint = () => paintSpool(swatch, {
+      rgba: colors[0].slice(1), extra_colors: value.value, effect_type: type.value, color_name: name.value.trim(), material: material.value,
+      label_weight: Number(full.value) || 0, weight_used: Math.max(0, Number(full.value) - Number(rest.value)) || 0,
+    }, "popup");
+    const less = createButton("−", "", () => count(colors.length - 1, true));
+    const more = createButton("+", "", () => count(colors.length + 1, true));
+    less.setAttribute("aria-label", "Remove the last colour");
+    more.setAttribute("aria-label", "Add a colour");
+    const count = (number, follow) => {
+      while (colors.length < number) colors.push("#808080");
+      colors.length = number;
+      if (follow && (["", "dual-color", "tri-color", "multicolor"].includes(type.value) || (number === 1 && type.value === "gradient"))) {
+        type.value = { 1: "", 2: "dual-color", 3: "tri-color" }[number] ?? "multicolor";
+      }
+      list.replaceChildren(...colors.map((color, index) => {
+        const input = create("input");
+        input.type = "color";
+        input.value = color;
+        input.setAttribute("aria-label", `Colour ${index + 1}`);
+        input.addEventListener("input", () => {
+          colors[index] = input.value;
+          paint();
+        });
+        return input;
+      }));
+      less.disabled = number === 1;
+      more.disabled = number === MAX_COLOURS;
+      paint();
+    };
+    for (const input of [name, material, full, rest]) input.addEventListener("input", paint);
+    type.addEventListener("change", () => {
+      const fixed = { "": 1, "dual-color": 2, "tri-color": 3 }[type.value];
+      count(fixed ?? (["gradient", "multicolor"].includes(type.value) ? Math.max(2, colors.length) : colors.length));
+    });
+    count(colors.length);
+    return { value, row: create("div", "wide", create("label", "", "Colours"), create("div", "colours", swatch, list, less, more)) };
   }
 
   /** A dropdown with the values in use, and a last choice that shows the text field for a new one. */
@@ -950,23 +1207,24 @@ class BambuddySpoolsCard extends BambuddyCard {
     const label_weight = Math.round(number("label_weight", "Full spool (g)", 1));
     const grams = number("left", "Left (g)", 0);
     if (grams > label_weight) throw new Error("There can't be more left than on a full spool");
+    const colors = inputs.colours.value.split(",").map((color) => color.slice(1));
     return {
       color_name: text("color_name") || null, brand: text("brand") || null, material: text("material"), note: text("note") || null,
-      rgba: `${inputs.color.value.slice(1)}ff`, label_weight, weight_used: label_weight - grams,
+      rgba: `${colors[0]}ff`, extra_colors: colors.length > 1 ? colors.join(",") : null, effect_type: inputs.effect_type.value || null, label_weight, weight_used: label_weight - grams,
     };
   }
 
   _edit(spool, spools) {
     this._refused = undefined;
-    const values = { ...spool, color: hex(spool), left: left(spool) };
+    const values = { ...spool, left: left(spool) };
     const { el, inputs } = this._form(values);
     const before = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
     const save = async () => {
       const read = this._read(inputs);
       const changed = (key) => inputs[key].value !== before[key];
       const changes = {};
-      for (const key of ["color_name", "brand", "material", "note", "label_weight"]) if (changed(key)) changes[key] = read[key];
-      if (changed("color")) changes.rgba = read.rgba;
+      for (const key of ["color_name", "brand", "material", "note", "label_weight", "effect_type"]) if (changed(key)) changes[key] = read[key];
+      if (changed("colours")) Object.assign(changes, { rgba: read.rgba, extra_colors: read.extra_colors });
       // The grams only when they were changed: a print may have used some since
       if (changed("left") || changed("label_weight")) changes.weight_used = read.weight_used;
       if (Object.keys(changes).length) await bambuddy(this._hass, "update_spool", { id: spool.id, changes });
@@ -977,23 +1235,21 @@ class BambuddySpoolsCard extends BambuddyCard {
       "Archive", "danger", () => bambuddy(this._hass, "archive_spool", { id: spool.id }), () => this._edit(spool, spools),
     );
     this._open(
-      create("h2", "", `${kind(spool)} ${title(spool)}`), ...this._which(spool, spools, (...args) => this._edit(...args)), el,
-      create("div", "actions", createButton("Archive", "first", archive), createButton("Add same", "", () => this._add(spool)),
-        createButton("Close", "", () => this._dialog.close()), createButton("Save", "primary", () => this._run(save))),
+      this._header(`${kind(spool)} ${title(spool)}`, createOption("Add same", "mdi:content-copy", () => this._add(spool)), createOption("Archive", "mdi:archive-arrow-down-outline", archive)),
+      ...this._which(spool, spools, (...args) => this._edit(...args)), el,
+      create("div", "actions", createButton("Save", "primary", () => this._run(save))),
     );
   }
 
   _archived(spool, spools) {
     this._refused = undefined;
     const back = () => this._archived(spool, spools);
+    const remove = () => this._question(`Delete ${title(spool)}?`, "The spool and its usage are gone for good.", "Delete", "danger",
+      () => bambuddy(this._hass, "delete_spool", { id: spool.id }), back);
     this._open(
-      create("h2", "", `${kind(spool)} ${title(spool)}`), ...this._which(spool, spools, (...args) => this._archived(...args)),
+      this._header(`${kind(spool)} ${title(spool)}`, createOption("Delete", "mdi:delete-outline", remove)), ...this._which(spool, spools, (...args) => this._archived(...args)),
       create("p", "", `Archived ${when(spool.archived_at)} with ${left(spool)} g left.`),
-      create("div", "actions",
-        createButton("Delete", "first", () => this._question(`Delete ${title(spool)}?`, "The spool and its usage are gone for good.", "Delete", "danger",
-          () => bambuddy(this._hass, "delete_spool", { id: spool.id }), back)),
-        createButton("Close", "", () => this._dialog.close()),
-        createButton("Restore", "primary", () => this._run(() => bambuddy(this._hass, "restore_spool", { id: spool.id })))),
+      create("div", "actions", createButton("Restore", "primary", () => this._run(() => bambuddy(this._hass, "restore_spool", { id: spool.id })))),
     );
   }
 
@@ -1001,8 +1257,8 @@ class BambuddySpoolsCard extends BambuddyCard {
     if (!this._spools) return;
     this._refused = undefined;
     const values = like
-      ? { ...like, color: hex(like), left: like.label_weight, quantity: 1 }
-      : { color: "#808080", material: "PLA", label_weight: 1000, left: 1000, quantity: 1 };
+      ? { ...like, left: like.label_weight, quantity: 1 }
+      : { material: "PLA", label_weight: 1000, left: 1000, quantity: 1 };
     const { el, inputs } = this._form(values, [{ key: "quantity", label: "Number of spools", number: true, wide: true }]);
     // Opens the page of this brand and colour, to look up the hex code
     const link = create("a", "lookup", "Look up the colour on 3dfilamentprofiles.com");
@@ -1030,8 +1286,8 @@ class BambuddySpoolsCard extends BambuddyCard {
       await bambuddy(this._hass, "create_spools", { spool, quantity });
     };
     this._open(
-      create("h2", "", "Add spool"), el, link,
-      create("div", "actions", createButton("Close", "", () => this._dialog.close()), createButton("Add", "primary", () => this._run(save))),
+      this._header("Add spool"), el, link,
+      create("div", "actions", createButton("Add", "primary", () => this._run(save))),
     );
   }
 
@@ -1043,7 +1299,6 @@ class BambuddySpoolsCard extends BambuddyCard {
 /** A button with a dialog to choose slots. A small program next to Bambuddy makes, slices and queues the print. */
 class BambuddySwatchesCard extends BambuddyCard {
   _build() {
-    this._refreshMs = Infinity;
     const icon = create("ha-icon");
     icon.icon = "mdi:palette-swatch";
     const button = createButton("", "full", () => this._choose());
@@ -1053,13 +1308,12 @@ class BambuddySwatchesCard extends BambuddyCard {
   }
 
   async _choose() {
-    const close = () => create("div", "actions", createButton("Close", "", () => this._dialog.close()));
-    this._open(create("h2", "", "Make swatches"), create("p", "", "Loading…"), close());
+    this._open(this._header("Make swatches"), create("p", "", "Loading…"));
     let loaded;
     try {
-      loaded = await bambuddy(this._hass, "list_loaded_spools");
+      loaded = inPrinter(...(await Promise.all(["list_loaded_spools", "printer_status"].map((name) => bambuddy(this._hass, name)))));
     } catch (error) {
-      this._open(create("h2", "", "Make swatches"), create("div", "error", error.message ?? String(error)), close());
+      this._open(this._header("Make swatches"), create("div", "error", error.message ?? String(error)));
       return;
     }
     if (!this._dialog.open) return;
@@ -1088,7 +1342,7 @@ class BambuddySwatchesCard extends BambuddyCard {
     const slot = ({ ams_id: ams, tray_id: tray, spool }) => {
       const number = trayNumber(ams, tray);
       const possible = materials.includes(spool.material);
-      const button = createButton(createSwatch(hex(spool)), "", () => {
+      const button = createButton(createSpoolSwatch("swatches", spool), "", () => {
         chosen.has(number) ? chosen.delete(number) : chosen.add(number);
         show();
       });
@@ -1105,9 +1359,9 @@ class BambuddySwatchesCard extends BambuddyCard {
     ]);
     show();
     this._open(
-      create("h2", "", "Make swatches"),
+      this._header("Make swatches"),
       ...(rows.length ? rows : [create("p", "", "No slot has an assigned spool.")]),
-      create("div", "actions", ...(buttons.size ? [all] : []), createButton("Back", "", () => !this._busy && this._dialog.close()), make),
+      create("div", "actions", ...(buttons.size ? [all] : []), make),
     );
   }
 
@@ -1125,13 +1379,13 @@ class BambuddySwatchesCard extends BambuddyCard {
     if (!made) return;
     const path = this._config.queue_path;
     this._open(
-      create("h2", "", "In the queue"),
+      this._header("In the queue"),
       create("p", "", `The print with ${made.swatches} ${made.swatches === 1 ? "swatch" : "swatches"} waits in the queue for Start.`),
-      create("div", "actions", createButton("Close", path ? "" : "primary", () => this._dialog.close()), ...(path ? [createButton("Open queue", "primary", () => {
+      ...(path ? [create("div", "actions", createButton("Open queue", "primary", () => {
         this._dialog.close();
         history.pushState(null, "", path);
         window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
-      })] : [])),
+      }))] : []),
     );
   }
 
@@ -1143,10 +1397,115 @@ class BambuddySwatchesCard extends BambuddyCard {
   }
 }
 
+// One of each look, partly used, some with an extra spool
+const SAMPLES = [
+  ["Silk", "E4BD68", "silk"], ["Silk", "FFFFFF", "silk", null, null, true], ["Matte", "B88A68", "matte"], ["Matte", "212721", "matte", null, null, true], ["Dual", "FFB6FF", "dual-color", "FFB6FF,FFFFFF"],
+  ["CF", "3A3A3A", null, null, "PLA-CF"], ["GF", "4C8DBF", null, null, "PA-GF", true], ["Wood", "B98B5A", "wood"], ["Glow", "6BC46D", "glow", null, null, true], ["Clear", "FFFFFF", "translucent"],
+];
+
+/** Shows what the settings of the look do, on their own page. */
+class BambuddyLookCard extends BambuddyCard {
+  _build() {
+    this._card.append(create("div", "samples", ...SAMPLES.map(([name, rgba, effect_type, extra_colors, material, extra = false]) =>
+      create("div", "", createSpoolSwatch("samples", { rgba, effect_type, extra_colors, material, extra, label_weight: 100, weight_used: 40 }), name))));
+  }
+
+  _every() {
+    return Infinity;
+  }
+
+  _changed() {
+    this._card.replaceChildren();
+    this._build();
+  }
+
+  getCardSize() {
+    return 1;
+  }
+}
+
+/**
+ * The printer card of the BamBuddy integration shows one colour per slot and PrintTool, and counts the first colour twice in its list of spools.
+ * This draws the colours of the spool over it: in the slots, the PrintTools and the inventory tab. The spool that is assigned to a slot
+ * is always right, also when the printer reports another colour. When an update of that card changes its
+ * elements, the card shows its own colours again.
+ */
+const PRINTER_CARD = "bambuddy-printer-card";
+const printerCards = new Set();
+let known = { time: 0, spools: new Map(), slots: new Map() };
+let asking;
+
+async function askSpools(hass) {
+  if (asking || Date.now() - known.time < number("refresh_other", 30) * 1000) return;
+  asking = true;
+  known.time = Date.now();
+  try {
+    const [spools, loaded] = await Promise.all(["list_spools", "list_loaded_spools"].map((name) => bambuddy(hass, name)));
+    known = { time: Date.now(), spools: new Map(spools.map((spool) => [spool.id, spool])), slots: new Map(loaded.map((slot) => [slotLabel(slot.ams_id, slot.tray_id), slot.spool_id])) };
+    printerCards.forEach(paintPrinterCard);
+  } catch {
+    // The card itself shows that Bambuddy is not reachable
+  } finally {
+    asking = false;
+  }
+}
+
+/** The end of the label of a slot in that card, for example "Slot 2 · AMS 3H" or "Slot 1 · AMS HT A". */
+const slotLabel = (ams, tray) => `Slot ${tray + 1} · ${ams === 32 ? "AMS 3H" : ams >= 128 ? `AMS ${unitName(ams)}` : unitName(ams)}`;
+
+function clearPaint(el) {
+  if (!el.dataset.paint) return;
+  delete el.dataset.paint;
+  for (const property of ["background-image", "background-size", "background-origin", "height"]) el.style.removeProperty(property);
+}
+
+function paintPrinterCard(card) {
+  const root = card.shadowRoot;
+  if (!root || !known.spools.size) return;
+  const paint = (el, id, place) => (known.spools.has(id) ? paintSpool(el, known.spools.get(id), place) : clearPaint(el));
+  for (const slot of root.querySelectorAll(".slot-main")) {
+    const fill = slot.querySelector(".swatch:not(.empty) .fill");
+    // The names of the units have hard spaces
+    const label = (slot.getAttribute("aria-label") ?? "").replace(/\s/g, " ").split(" – ").pop();
+    if (!fill) continue;
+    paint(fill, known.slots.get(label), "slots");
+    // That card leaves the used part empty; here it is the darker part of the same picture
+    if (fill.dataset.paint) fill.style.height = "100%";
+  }
+  for (const tool of root.querySelectorAll(".tool-dot:not(.empty, .none)")) {
+    // PrintTool 1 to 9 print from slot 1 to 9 of the AMS 3H
+    paint(tool, known.slots.get(slotLabel(32, Number(tool.closest("[data-tool]")?.dataset.tool) - 1)), "printtools");
+  }
+  for (const spool of root.querySelectorAll("dialog .spool-dot")) {
+    const id = Number(spool.closest("[data-spool]")?.dataset.spool ?? spool.closest(".inv-card")?.textContent.match(/No\.\s(\d+)/)?.[1]);
+    paint(spool, id, "inventory");
+  }
+}
+
+customElements.whenDefined(PRINTER_CARD).then(() => {
+  const { prototype } = customElements.get(PRINTER_CARD);
+  if (prototype.paintsSpools) return;
+  prototype.paintsSpools = true;
+  const { updated } = prototype;
+  prototype.updated = function (...args) {
+    updated?.apply(this, args);
+    printerCards.add(this);
+    if (this.hass) states = this.hass.states;
+    if (this.hass && !document.hidden) askSpools(this.hass);
+    paintPrinterCard(this);
+  };
+  setInterval(() => {
+    for (const card of printerCards) if (!card.isConnected) printerCards.delete(card);
+    const [card] = printerCards;
+    if (card?.hass && !document.hidden) askSpools(card.hass);
+  }, 10000);
+});
+
 for (const [type, card, name, description] of [
   ["bambuddy-queue-card", BambuddyQueueCard, "Bambuddy queue", "The waiting prints with Start and Cancel"],
   ["bambuddy-queue-manager-card", BambuddyQueueManagerCard, "Bambuddy queue manager", "The printer state and all waiting prints, with order and slots"],
   ["bambuddy-spools-card", BambuddySpoolsCard, "Bambuddy spools", "The spools: search, add, change and archive"],
+  ["bambuddy-look-card", BambuddyLookCard, "Bambuddy look", "Samples of the looks of a spool, for the page with their settings"],
   ["bambuddy-swatches-card", BambuddySwatchesCard, "Bambuddy swatches", "Button that makes a print with a colour swatch per chosen slot"],
 ]) {
   if (customElements.get(type)) continue;

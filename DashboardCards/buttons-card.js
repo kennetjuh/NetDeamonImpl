@@ -23,7 +23,7 @@ const STYLE = `
   .grid { display: flex; flex-wrap: wrap; gap: 1px; background: var(--divider-color); }
   button {
     display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
-    flex: 1 0 calc(100% / var(--columns) - 1px); min-width: 0; height: var(--height); padding: 0 6px;
+    flex: 1 0 calc(100% / var(--columns) - 1px); min-width: 0; height: calc(var(--height) * var(--card-scale, 1)); padding: 0 6px;
     font: inherit; font-size: 14px; color: var(--primary-text-color); background: var(--card-background-color);
     border: 0; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     touch-action: manipulation; -webkit-tap-highlight-color: transparent;
@@ -32,13 +32,17 @@ const STYLE = `
   button:disabled { opacity: 0.4; cursor: default; }
   .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 17px; text-wrap: balance; }
   ha-state-icon, ha-icon { flex: none; --mdc-icon-size: 22px; color: var(--state-icon-color); }
-  .on ha-state-icon, .on ha-icon { color: var(--state-active-color, #ffc107); }
+  .on ha-state-icon, .on ha-icon { color: var(--card-on-color, var(--state-active-color, #ffc107)); }
   .colored ha-state-icon, .colored .state { color: var(--color); }
   .state:not(:empty)::before { content: " · "; }
 `;
 
-const HOLD_MS = 500;
-
+/** A setting of the dashboard Card settings, or the default while it does not exist. */
+const setting = (hass, id, fallback) => {
+  const value = hass?.states[id]?.state;
+  if (value === undefined || value === "unavailable" || value === "unknown") return fallback;
+  return typeof fallback === "number" ? Number(value) : typeof fallback === "boolean" ? value === "on" : value;
+};
 class ButtonsCard extends HTMLElement {
   setConfig(config) {
     if (!Array.isArray(config.buttons)) throw new Error("buttons is required");
@@ -81,7 +85,7 @@ class ButtonsCard extends HTMLElement {
     let held = false;
     el.addEventListener("pointerdown", () => {
       held = false;
-      timer = setTimeout(() => { held = true; this._action(actions, "hold"); }, HOLD_MS);
+      timer = setTimeout(() => { held = true; this._action(actions, "hold"); }, setting(this._hass, "input_number.card_long_press", 500));
     });
     for (const type of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(type, () => clearTimeout(timer));
     el.addEventListener("contextmenu", (e) => e.preventDefault());

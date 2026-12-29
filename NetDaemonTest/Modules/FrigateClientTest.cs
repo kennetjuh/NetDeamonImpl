@@ -171,7 +171,7 @@ public class FrigateClientTest : IDisposable
         File.WriteAllBytes(Path.Combine(imageFolder, "deurbel.png"), oldImage);
         var sut = CreateClient(Settings());
 
-        // Act / Assert - the caller (Camera) gets the error and sends no image
+        // Act / Assert - the caller (DoorbellApp) gets the error and sends no image
         await Assert.ThrowsAsync<HttpRequestException>(() => sut.SaveLatestImageAsync("deurbel.png"));
         Assert.Equal(oldImage, File.ReadAllBytes(Path.Combine(imageFolder, "deurbel.png")));
     }
@@ -184,7 +184,7 @@ public class FrigateClientTest : IDisposable
         File.WriteAllBytes(Path.Combine(imageFolder, "deurbel.png"), oldImage);
         var sut = CreateClient(Settings(local: null));
 
-        // Act / Assert - the caller (Camera) gets the error, logs it and sends no image
+        // Act / Assert - the caller (DoorbellApp) gets the error, logs it and sends no image
         await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SaveLatestImageAsync("deurbel.png"));
         Assert.Empty(handler.Requests);
         Assert.Equal(oldImage, File.ReadAllBytes(Path.Combine(imageFolder, "deurbel.png")));

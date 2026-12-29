@@ -21,7 +21,7 @@ public class Woonkamer : AreaBase
     private bool CoverMoving;
     private bool CoverDirectionUp;
 
-    public Woonkamer(IHaContext haContext, IScheduler scheduler, ILogger<Badkamer> logger,
+    public Woonkamer(IHaContext haContext, IScheduler scheduler, ILogger<Woonkamer> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
     {

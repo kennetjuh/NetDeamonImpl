@@ -17,7 +17,7 @@ public class DiscoApp : MyNetDaemonBaseApp
 
     private volatile bool _running;
 
-    public DiscoApp(IHaContext haContext, IScheduler scheduler, INotify notify, ILogger<TimerApp> logger, ISettingsProvider settingsProvider, ILightControl lightControl)
+    public DiscoApp(IHaContext haContext, IScheduler scheduler, INotify notify, ILogger<DiscoApp> logger, ISettingsProvider settingsProvider, ILightControl lightControl)
         : base(haContext, scheduler, logger, settingsProvider)
     {
         _lights = haContext.GetAllEntities()

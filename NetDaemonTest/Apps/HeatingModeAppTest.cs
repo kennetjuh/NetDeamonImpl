@@ -10,7 +10,7 @@ using Xunit;
 
 namespace NetDaemonTest.Apps;
 
-public class TadoAppTest : TestBase
+public class HeatingModeAppTest : TestBase
 {
     private const string TadoMode = "select.keuken_schedule_mode";
     private const string NextChange = "sensor.keuken_next_schedule_change";
@@ -58,8 +58,8 @@ public class TadoAppTest : TestBase
     public void Names_CoverAllOptionsOfTheSetting()
     {
         Assert.Equal(Settings.Heating.Mode.Options.Order(),
-            TadoApp.TadoTypes.Keys.Concat(TadoApp.Temperatures.Keys).Append(TadoApp.Away).Order());
-        Assert.Equal(["one_day", "seven_day", "three_day"], TadoApp.TadoTypes.Values.Order());
+            HeatingModeApp.TadoTypes.Keys.Concat(HeatingModeApp.Temperatures.Keys).Append(HeatingModeApp.Away).Order());
+        Assert.Equal(["one_day", "seven_day", "three_day"], HeatingModeApp.TadoTypes.Values.Order());
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class TadoAppTest : TestBase
     {
         Setup("seven_day", helper: "Vakantie");
 
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         VerifyHelperSet("Kantoor week", Times.Once());
         Assert.Equal("Kantoor week", _helper);
@@ -82,7 +82,7 @@ public class TadoAppTest : TestBase
     {
         Setup(tadoType, helper: "Kids week");
 
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         VerifyHelperSet("Vakantie", Times.Never());
         VerifyHelperSet("Kantoor week", Times.Never());
@@ -95,7 +95,7 @@ public class TadoAppTest : TestBase
     {
         Setup("one_day", helper: "Vakantie");
 
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Verify(x => x.CallService(It.IsAny<string>(), "select_option", It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
     }
@@ -108,7 +108,7 @@ public class TadoAppTest : TestBase
     {
         var start = tadoType == "one_day" ? "seven_day" : "one_day";
         Setup(start, helper: start == "one_day" ? "Vakantie" : "Kantoor week");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         _helper = name;
         _settingChanges.OnNext(name);
@@ -122,7 +122,7 @@ public class TadoAppTest : TestBase
     public void ChooseName_TadoAlreadyThere_NotSentAgain()
     {
         Setup("three_day", helper: "Kids week");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         _settingChanges.OnNext("Kids week");
         _settingChanges.OnNext("Not a schedule");
@@ -134,7 +134,7 @@ public class TadoAppTest : TestBase
     public void TadoChangedInApp_DropdownFollows_TadoNotSetBack()
     {
         Setup("one_day", helper: "Vakantie");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(TadoMode, "three_day");
 
@@ -147,7 +147,7 @@ public class TadoAppTest : TestBase
     public void TadoUnavailable_DropdownKept()
     {
         Setup("one_day", helper: "Vakantie");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(TadoMode, "unavailable");
 
@@ -159,7 +159,7 @@ public class TadoAppTest : TestBase
     public void TadoEntityRemoved_DropdownKept()
     {
         Setup("one_day", helper: "Vakantie");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.StateAllChangeSubject.OnNext(new StateChange(new Entity(HaMock.Object, TadoMode), new EntityState { State = "one_day" }, null));
 
@@ -171,7 +171,7 @@ public class TadoAppTest : TestBase
     public void Dispose_StopsFollowing()
     {
         Setup("one_day", helper: "Vakantie");
-        var app = Context.GetApp<TadoApp>();
+        var app = Context.GetApp<HeatingModeApp>();
 
         app.Dispose();
         HaMock.Object.TriggerStateChange(TadoMode, "seven_day");
@@ -191,7 +191,7 @@ public class TadoAppTest : TestBase
     public void Start_NextSwitchPointUnknown_FetchedOnceAfterAMinute()
     {
         Setup("one_day", helper: "Vakantie");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(59).Ticks);
         VerifyPlansFetched(Times.Never());
@@ -206,7 +206,7 @@ public class TadoAppTest : TestBase
     {
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(-1));
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
 
@@ -218,7 +218,7 @@ public class TadoAppTest : TestBase
     {
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(2));
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Scheduler.AdvanceBy(TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(1)).Ticks);
         VerifyPlansFetched(Times.Never());
@@ -231,7 +231,7 @@ public class TadoAppTest : TestBase
     {
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(2));
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(NextChange, InHours(5));
         Scheduler.AdvanceBy(TimeSpan.FromHours(4).Ticks);
@@ -246,7 +246,7 @@ public class TadoAppTest : TestBase
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(5));
         HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 15.0 });
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 15.0 });
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(2).Ticks);
@@ -264,7 +264,7 @@ public class TadoAppTest : TestBase
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(5));
         HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 15.0 });
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(Thermostat, "heat", new { temperature = 19.0 });
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
@@ -277,7 +277,7 @@ public class TadoAppTest : TestBase
     {
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(5));
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(TadoMode, "three_day");
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
@@ -290,7 +290,7 @@ public class TadoAppTest : TestBase
     {
         Setup("one_day", helper: "Vakantie");
         HaMock.Object.TriggerStateChange(NextChange, InHours(0));
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
 
@@ -327,7 +327,7 @@ public class TadoAppTest : TestBase
     public void ChooseTemperature_ManualWithoutEnd(string name, double temperature)
     {
         SetupOverride("Kids week");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose(name);
 
@@ -343,7 +343,7 @@ public class TadoAppTest : TestBase
     public void ChooseAwayAndBack_PresenceFollows_ScheduleTypeKept()
     {
         SetupOverride("Kids week");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("Away");
         Assert.Equal("away", PresenceNow);
@@ -359,7 +359,7 @@ public class TadoAppTest : TestBase
     public void TemperatureToSameSchedule_ResumesSchedule()
     {
         SetupOverride("18°");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("Kids week");
 
@@ -371,7 +371,7 @@ public class TadoAppTest : TestBase
     public void TemperatureToOtherSchedule_SwitchingIsEnough()
     {
         SetupOverride("18°");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("Kantoor week");
 
@@ -384,7 +384,7 @@ public class TadoAppTest : TestBase
     public void TemperatureToAway_TemperatureEnds()
     {
         SetupOverride("17°");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(ZoneMode, "manual");
         Choose("Away");
@@ -403,11 +403,11 @@ public class TadoAppTest : TestBase
         SetupOverride("17°");
         // Old value: the sensor did not see the temperature yet
         HaMock.Object.TriggerStateChange(ZoneMode, "schedule");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("Away");
 
-        Scheduler.AdvanceBy((TadoApp.ResumeTimeout - TimeSpan.FromSeconds(1)).Ticks);
+        Scheduler.AdvanceBy((HeatingModeApp.ResumeTimeout - TimeSpan.FromSeconds(1)).Ticks);
         Assert.Equal("home", PresenceNow);
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
         Assert.Equal("away", PresenceNow);
@@ -422,7 +422,7 @@ public class TadoAppTest : TestBase
     {
         SetupOverride("17°");
         HaMock.Object.TriggerStateChange(ZoneMode, "manual");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("Away");
         Choose(choice);
@@ -437,7 +437,7 @@ public class TadoAppTest : TestBase
     public void AwayToTemperatureAndBack_PresenceSettlesWhileWaiting_StaysAway()
     {
         SetupOverride("Away", presence: "away");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("17°");
         HaMock.Object.TriggerStateChange(ZoneMode, "manual");
@@ -454,7 +454,7 @@ public class TadoAppTest : TestBase
     public void AwayToTemperature_HomeAndTemperature()
     {
         SetupOverride("Away", presence: "away");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         Choose("17°");
 
@@ -470,7 +470,7 @@ public class TadoAppTest : TestBase
     {
         SetupOverride(option, presence);
 
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
         Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
 
         Assert.Equal(option, _helper);
@@ -482,7 +482,7 @@ public class TadoAppTest : TestBase
     public void ScheduleTypeBackFromUnavailable_TemperatureKept()
     {
         SetupOverride("17°");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(TadoMode, "unavailable");
         HaMock.Object.TriggerStateChange(TadoMode, "three_day");
@@ -496,7 +496,7 @@ public class TadoAppTest : TestBase
     public void ScheduleTypeChangedWhileAway_AwayKept()
     {
         SetupOverride("Away", presence: "away");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(TadoMode, "one_day");
 
@@ -509,7 +509,7 @@ public class TadoAppTest : TestBase
     public void AwayInTadoApp_DropdownFollows_BothWays(string back)
     {
         SetupOverride("Kids week");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(Presence, "away");
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(1).Ticks);
@@ -525,7 +525,7 @@ public class TadoAppTest : TestBase
     public void PresenceWrongForAMoment_AwayKept()
     {
         SetupOverride("Away", presence: "away");
-        Context.GetApp<TadoApp>();
+        Context.GetApp<HeatingModeApp>();
 
         HaMock.Object.TriggerStateChange(Presence, "auto");
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(30).Ticks);

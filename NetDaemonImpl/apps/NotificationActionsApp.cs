@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace NetDaemonImpl.apps;
 
 [NetDaemonApp]
-public class NotifyHandlerApp : MyNetDaemonBaseApp
+public class NotificationActionsApp : MyNetDaemonBaseApp
 {
     private readonly INotify notify;
 
@@ -23,7 +23,7 @@ public class NotifyHandlerApp : MyNetDaemonBaseApp
         public string? DeviceId { get; init; }
     }
 
-    public NotifyHandlerApp(IHaContext haContext, IScheduler scheduler, ILogger<NotifyHandlerApp> logger, INotify notify, ISettingsProvider settingsProvider)
+    public NotificationActionsApp(IHaContext haContext, IScheduler scheduler, ILogger<NotificationActionsApp> logger, INotify notify, ISettingsProvider settingsProvider)
         : base(haContext, scheduler, logger, settingsProvider)
     {
         this.notify = notify;

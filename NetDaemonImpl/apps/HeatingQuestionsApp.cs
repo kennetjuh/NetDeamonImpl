@@ -10,11 +10,11 @@ namespace NetDaemonImpl.apps;
 /// <summary>
 /// Asks on the phone what the heating must do when the house goes to Away with the Inkom button, and offers the way
 /// back to a schedule at the first Home with that button. Holiday sets the heating to away without asking.
-/// The answers only set the dropdown Heating mode: TadoApp does the rest. Both questions share one tag,
+/// The answers only set the dropdown Heating mode: HeatingModeApp does the rest. Both questions share one tag,
 /// so there is never more than one on the phone. Each question has its own toggle (Settings.Notifications).
 /// </summary>
 [NetDaemonApp]
-public class AwayHeatingApp : MyNetDaemonBaseApp
+public class HeatingQuestionsApp : MyNetDaemonBaseApp
 {
     private static readonly SelectSetting Schedule = Settings.Heating.Mode;
 
@@ -27,7 +27,7 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
 
     private static readonly IReadOnlyDictionary<NotifyActionEnum, string> Options = new Dictionary<NotifyActionEnum, string>
     {
-        [NotifyActionEnum.HeatingAway] = TadoApp.Away,
+        [NotifyActionEnum.HeatingAway] = HeatingModeApp.Away,
         [NotifyActionEnum.Heating17] = "17°",
         [NotifyActionEnum.Heating18] = "18°",
         [NotifyActionEnum.HeatingVakantie] = "Vakantie",
@@ -39,7 +39,7 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
     private bool offerReturn;
     private bool awayQuestionOpen;
 
-    public AwayHeatingApp(IHaContext haContext, IScheduler scheduler, ILogger<AwayHeatingApp> logger, ISettingsProvider settingsProvider,
+    public HeatingQuestionsApp(IHaContext haContext, IScheduler scheduler, ILogger<HeatingQuestionsApp> logger, ISettingsProvider settingsProvider,
         INotify notify, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider)
     {
@@ -55,7 +55,7 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
         SubscribeToSetting(Schedule, name => offerReturn &= !IsSchedule(name));
     }
 
-    private static bool IsSchedule(string name) => TadoApp.TadoTypes.ContainsKey(name);
+    private static bool IsSchedule(string name) => HeatingModeApp.TadoTypes.ContainsKey(name);
 
     private void HouseStateChanged(HouseStateEvent x)
     {
@@ -68,7 +68,7 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
                 break;
             case HouseStateEnum.Holiday:
                 offerReturn = true;
-                Select(TadoApp.Away);
+                Select(HeatingModeApp.Away);
                 break;
             case HouseStateEnum.Home when inkom && offerReturn:
                 offerReturn = false;
@@ -91,12 +91,12 @@ public class AwayHeatingApp : MyNetDaemonBaseApp
     /// <summary>All schedules, the one from before first. Tado keeps its schedule type during away and a fixed temperature.</summary>
     private void AskReturn()
     {
-        var last = TadoApp.ScheduleName(_entities.Select.KeukenScheduleMode.State);
+        var last = HeatingModeApp.ScheduleName(_entities.Select.KeukenScheduleMode.State);
         var choices = Options.Where(x => IsSchedule(x.Value))
             .OrderByDescending(x => x.Value == last)
             .Select(x => (x.Key, x.Value == last ? $"Terug naar {x.Value}" : x.Value))
             .ToList();
-        notify.NotifyGsmKenChoices("Verwarming", $"Welkom thuis. De verwarming staat op {TadoApp.DisplayName(_settingsProvider.Get(Schedule))}.", NotifyTagEnum.Heating, choices);
+        notify.NotifyGsmKenChoices("Verwarming", $"Welkom thuis. De verwarming staat op {HeatingModeApp.DisplayName(_settingsProvider.Get(Schedule))}.", NotifyTagEnum.Heating, choices);
     }
 
     private void Chosen(NotifyActionEnum action)

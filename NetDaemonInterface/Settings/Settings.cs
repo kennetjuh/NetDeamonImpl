@@ -17,7 +17,7 @@ public static class Settings
     public static class Heating
     {
         /// <summary>
-        /// The active tado schedule of the Keuken zone, by the owner's names. TadoApp keeps it in step with tado both ways.
+        /// The active tado schedule of the Keuken zone, by the owner's names. HeatingModeApp keeps it in step with tado both ways.
         /// Choosing a schedule ends a manual temperature at once: tado follows the chosen schedule.
         /// Away is tado's away mode for the whole home, 17° and 18° are a fixed temperature until something else is chosen.
         /// </summary>
@@ -58,7 +58,7 @@ public static class Settings
     {
         /// <summary>
         /// Off: the dashboard Kids shows the sidebar and header, to change something in the app on their phones.
-        /// The dashboard Kids reads it itself. HouseApp turns it on again at Sleeping.
+        /// The dashboard Kids reads it itself. HouseStateApp turns it on again at Sleeping.
         /// </summary>
         public static readonly ToggleSetting HideMenuForKids = new("Dashboard hide menu for kids", Default: true);
     }
@@ -84,7 +84,7 @@ public static class Settings
     /// <summary>Lights on motion, only at night while the house state is Home.</summary>
     public static class Motion
     {
-        /// <summary>Off: no lights on motion, and lights that motion turned on go off at once. HouseApp turns it on again at Sleeping.</summary>
+        /// <summary>Off: no lights on motion, and lights that motion turned on go off at once. HouseStateApp turns it on again at Sleeping.</summary>
         public static readonly ToggleSetting LightsIndoors = new("Motion lights indoors", Default: true);
 
         /// <summary>The veranda light on motion. Stays as it is chosen, also after Sleeping.</summary>
@@ -112,22 +112,42 @@ public static class Settings
         public static readonly NumberSetting TriggeringTime = new("Alarm triggering time", 0, 60, Default: 10, Unit: "s");
     }
 
-    /// <summary>The beeps on the siren.</summary>
+    /// <summary>
+    /// The beeps on the siren, per action: how many (0 is silent), how long one beep is, the pause between two beeps,
+    /// and a button to hear them. The real alarm is not in here on purpose: that is always as loud as possible.
+    /// </summary>
     public static class AlarmBeeps
     {
-        public static readonly NumberSetting Length = new("Alarm beep length", 50, 1000, Default: 200, Step: 10, Unit: "ms");
+        public static readonly SelectSetting Volume = new("Alarm beep volume", ["Low", "Middle"], Default: "Low");
 
-        public static readonly NumberSetting PauseAtArming = new("Alarm beep pause at arming", 50, 2000, Default: 300, Step: 10, Unit: "ms");
-
-        public static readonly NumberSetting PauseAtDisarming = new("Alarm beep pause at disarming", 50, 2000, Default: 100, Step: 10, Unit: "ms");
-
-        /// <summary>One beep per interval while triggering; the lights are red for the first half of each interval, also while triggered.</summary>
+        /// <summary>While triggering the beeps start again after this time; the lights are red for the first half of it, also while triggered.</summary>
         public static readonly NumberSetting BeepAndFlashInterval = new("Alarm beep and flash interval", 200, 5000, Default: 1000, Step: 100, Unit: "ms");
+
+        /// <summary>The alarm is being turned on.</summary>
+        public static readonly NumberSetting ArmingCount = new("Alarm beeps arming", 0, 10, Default: 3);
+        public static readonly NumberSetting ArmingLength = new("Alarm beep length arming", 50, 2000, Default: 300, Step: 10, Unit: "ms");
+        public static readonly NumberSetting ArmingPause = new("Alarm beep pause arming", 50, 2000, Default: 300, Step: 10, Unit: "ms", EntityIdOverride: "input_number.alarm_beep_pause_at_arming");
+        public static readonly ButtonSetting ArmingTest = new("Alarm beeps test arming");
+
+        /// <summary>These beeps in every interval while triggering. What does not fit in the interval is left out.</summary>
+        public static readonly NumberSetting TriggeringCount = new("Alarm beeps triggering", 0, 10, Default: 1);
+        public static readonly NumberSetting TriggeringLength = new("Alarm beep length triggering", 50, 2000, Default: 300, Step: 10, Unit: "ms");
+        public static readonly NumberSetting TriggeringPause = new("Alarm beep pause triggering", 50, 2000, Default: 100, Step: 10, Unit: "ms");
+        public static readonly ButtonSetting TriggeringTest = new("Alarm beeps test triggering");
+
+        /// <summary>The alarm is turned off.</summary>
+        public static readonly NumberSetting DisarmingCount = new("Alarm beeps disarming", 0, 10, Default: 2);
+        public static readonly NumberSetting DisarmingLength = new("Alarm beep length disarming", 50, 2000, Default: 300, Step: 10, Unit: "ms");
+        public static readonly NumberSetting DisarmingPause = new("Alarm beep pause disarming", 50, 2000, Default: 100, Step: 10, Unit: "ms", EntityIdOverride: "input_number.alarm_beep_pause_at_disarming");
+        public static readonly ButtonSetting DisarmingTest = new("Alarm beeps test disarming");
     }
 
     /// <summary>The red flash of the Inkom and Eetkamer lights.</summary>
     public static class AlarmLights
     {
+        public static readonly NumberSetting RedFlashesAtArming = new("Alarm red flashes at arming", 0, 10, Default: 1);
+
+        /// <summary>One flash at arming; with more flashes also the time between them.</summary>
         public static readonly NumberSetting RedTimeAtArming = new("Alarm red light time at arming", 100, 5000, Default: 1000, Step: 100, Unit: "ms");
 
         public static readonly NumberSetting RedBrightnessDay = new("Alarm red brightness day", 1, 100, Default: 80, Unit: "%");
@@ -142,7 +162,7 @@ public static class Settings
     }
 
     /// <summary>
-    /// The simulated presence while the house state is Holiday (HolidayApp): the radio during the day and evening,
+    /// The simulated presence while the house state is Holiday (PresenceSimulationApp): the radio during the day and evening,
     /// and lights while it is night. Everything is off outside start time and bedtime.
     /// The names and values in this public version are examples.
     /// </summary>
@@ -188,7 +208,7 @@ public static class Settings
         /// <summary>For spoken messages. The alarm does not use it: that is always as loud as possible.</summary>
         public static readonly NumberSetting VolumeSpokenMessages = new("Speakers volume spoken messages", 1, 100, Default: 100, Unit: "%");
 
-        /// <summary>The speakers get this volume each time they have been idle for 10 seconds (TimerApp).</summary>
+        /// <summary>The speakers get this volume each time they have been idle for 10 seconds (SpeakerVolumeApp).</summary>
         public static readonly NumberSetting VolumeAfterPlaying = new("Speakers volume after playing", 1, 100, Default: 70, Unit: "%");
     }
 
@@ -201,7 +221,7 @@ public static class Settings
         public static readonly NumberSetting PositionButtonDown = new("Curtains position button down", 0, 100, Default: 25, Unit: "%");
     }
 
-    /// <summary>The notification the day before waste or paper is collected (WasteApp).</summary>
+    /// <summary>The notification the day before waste or paper is collected (WasteReminderApp).</summary>
     public static class Waste
     {
         public static readonly ToggleSetting RemindTheDayBefore = new("Waste remind the day before", Default: true);
@@ -377,5 +397,129 @@ public static class Settings
         public static readonly NumberSetting Step6 = new("Brightness daylight step 6", 0, 5000, Default: 1000, Unit: "lx");
 
         public static IReadOnlyList<NumberSetting> All { get; } = [Step1, Step2, Step3, Step4, Step5, Step6];
+    }
+
+    /// <summary>
+    /// The settings of our own dashboard cards (DashboardCards), on the dashboard Card settings. The cards read the helpers
+    /// themselves and have the same defaults in their code; NetDaemon only sets them back with the Reset buttons (CardSettingsApp).
+    /// </summary>
+    public static class CardFilament
+    {
+        /// <summary>The used part of a spool.</summary>
+        public static readonly NumberSetting UsedPartDarker = new("Card used part darker", 0, 80, Default: 25, Unit: "%");
+        
+        /// <summary>How clear the line between the used part and the filament is, 0 is no line.</summary>
+        public static readonly NumberSetting UsedPartLine = new("Card used part line", 0, 100, Default: 70, Unit: "%");
+
+        /// <summary>The mark on a spool when there is another equal one.</summary>
+        public static readonly SelectSetting ExtraSpool = new("Card extra spool", ["Off", "Corner", "Bar"], Default: "Corner");
+
+        /// <summary>How clear the line of that corner or bar is, 0 is no line.</summary>
+        public static readonly NumberSetting ExtraSpoolLine = new("Card extra spool line", 0, 100, Default: 35, Unit: "%");
+
+        /// <summary>Where the used part shows.</summary>
+        public static readonly ToggleSetting UsedPartInSlots = new("Card used part in slots", Default: true);
+        public static readonly ToggleSetting UsedPartInPrintTools = new("Card used part in PrintTools", Default: true);
+        public static readonly ToggleSetting UsedPartInSpools = new("Card used part in spools", Default: true);
+        public static readonly ToggleSetting UsedPartInQueue = new("Card used part in queue", Default: true);
+        public static readonly ToggleSetting UsedPartInSwatches = new("Card used part in swatches", Default: true);
+        public static readonly ToggleSetting UsedPartInPopup = new("Card used part in popup", Default: false);
+        public static readonly ToggleSetting UsedPartInInventory = new("Card used part in inventory", Default: false);
+
+        /// <summary>How clear the look of a type is.</summary>
+        public static readonly NumberSetting Silk = new("Card silk strength", 0, 100, Default: 65, Unit: "%");
+        public static readonly NumberSetting Matte = new("Card matte strength", 0, 100, Default: 28, Unit: "%");
+        public static readonly NumberSetting Fibre = new("Card fibre strength", 0, 100, Default: 35, Unit: "%");
+        public static readonly NumberSetting Wood = new("Card wood strength", 0, 100, Default: 35, Unit: "%");
+        public static readonly NumberSetting Glow = new("Card glow strength", 0, 100, Default: 85, Unit: "%");
+        public static readonly NumberSetting Clear = new("Card clear strength", 0, 100, Default: 50, Unit: "%");
+
+        public static readonly NumberSetting SwatchSize = new("Card swatch size", 14, 32, Default: 22, Unit: "px");
+
+        /// <summary>0 is square, 50 is round.</summary>
+        public static readonly NumberSetting SwatchRounding = new("Card swatch rounding", 0, 50, Default: 27, Unit: "%");
+    }
+
+    public static class CardSpools
+    {
+        public static readonly SelectSetting Sort = new("Card spools sort", ["Name", "Least left", "Most left"], Default: "Name");
+        public static readonly SelectSetting OpenWith = new("Card spools open with", ["All", "In printer", "PLA", "PETG"], Default: "All");
+
+        /// <summary>The weight turns orange below this.</summary>
+        public static readonly NumberSetting LowBelow = new("Card spools low below", 0, 1000, Default: 150, Step: 10, Unit: "g");
+        public static readonly ToggleSetting CombineEqual = new("Card spools combine equal", Default: true);
+
+        /// <summary>Also resets the group CardFilament: they are on one page.</summary>
+        public static readonly ButtonSetting Reset = new("Card reset filament");
+    }
+
+    public static class CardPrinter
+    {
+        public static readonly NumberSetting WaitingPrints = new("Card waiting prints", 1, 10, Default: 3);
+        public static readonly NumberSetting LastPrints = new("Card last prints", 0, 20, Default: 5);
+
+        /// <summary>What shows with a print.</summary>
+        public static readonly ToggleSetting PrintTime = new("Card print time", Default: true);
+        public static readonly ToggleSetting PrintWeight = new("Card print weight", Default: true);
+        public static readonly ToggleSetting PrintMaterial = new("Card print material", Default: true);
+        public static readonly ToggleSetting PrintPicture = new("Card print picture", Default: true);
+        public static readonly ToggleSetting PrintTimelapse = new("Card print timelapse", Default: true);
+
+        public static readonly NumberSetting RefreshQueue = new("Card refresh queue", 5, 120, Default: 10, Unit: "s");
+        public static readonly NumberSetting RefreshOther = new("Card refresh other", 10, 300, Default: 30, Unit: "s");
+
+        /// <summary>The filament popup opens on From the inventory instead of Set filament.</summary>
+        public static readonly ToggleSetting InventoryFirst = new("Card inventory first", Default: true);
+
+        /// <summary>What the drying popup fills in for Later and At time.</summary>
+        public static readonly NumberSetting DryingLater = new("Card drying later", 0.5, 168, Default: 2, Step: 0.5, Unit: "h");
+        public static readonly TimeSetting DryingAt = new("Card drying at", new TimeOnly(22, 0));
+
+        /// <summary>The print hours per tool.</summary>
+        public static readonly ToggleSetting ToolsBar = new("Card tools bar", Default: true);
+        public static readonly ToggleSetting ToolsSwaps = new("Card tools swaps", Default: true);
+
+        public static readonly ButtonSetting Reset = new("Card reset printer");
+    }
+
+    public static class CardHouse
+    {
+        public static readonly ToggleSetting StatusTasks = new("Card status tasks", Default: true);
+        public static readonly ToggleSetting StatusUpdates = new("Card status updates", Default: true);
+        public static readonly ToggleSetting StatusDevices = new("Card status devices", Default: true);
+        public static readonly ToggleSetting StatusHideWhenFine = new("Card status hide when fine", Default: false);
+
+        /// <summary>The four buttons of a bedtimer.</summary>
+        public static readonly NumberSetting Bedtimer1 = new("Card bedtimer 1", 1, 180, Default: 10, Unit: "min");
+        public static readonly NumberSetting Bedtimer2 = new("Card bedtimer 2", 1, 180, Default: 15, Unit: "min");
+        public static readonly NumberSetting Bedtimer3 = new("Card bedtimer 3", 1, 180, Default: 20, Unit: "min");
+        public static readonly NumberSetting Bedtimer4 = new("Card bedtimer 4", 1, 180, Default: 30, Unit: "min");
+
+        /// <summary>The colour of the parts of Clean-E at or below this.</summary>
+        public static readonly NumberSetting PartsOrange = new("Card parts orange", 0, 100, Default: 15, Unit: "%");
+        public static readonly NumberSetting PartsRed = new("Card parts red", 0, 100, Default: 5, Unit: "%");
+
+        /// <summary>The right end of the volume slider of the radio.</summary>
+        public static readonly NumberSetting RadioMaxVolume = new("Card radio max volume", 10, 100, Default: 100, Step: 5, Unit: "%");
+        public static readonly ToggleSetting SensorsAlwaysState = new("Card sensors always state", Default: false);
+
+        public static readonly ToggleSetting MinecraftPlayers = new("Card Minecraft players", Default: true);
+        public static readonly ToggleSetting MinecraftCpu = new("Card Minecraft CPU", Default: true);
+        public static readonly ToggleSetting MinecraftMemory = new("Card Minecraft memory", Default: true);
+        public static readonly ToggleSetting MinecraftPictures = new("Card Minecraft pictures", Default: true);
+
+        /// <summary>Also resets the group CardGeneral: they are on one page.</summary>
+        public static readonly ButtonSetting Reset = new("Card reset house");
+    }
+
+    /// <summary>The look of all our own cards.</summary>
+    public static class CardGeneral
+    {
+        /// <summary>Buttons and sensors that are on.</summary>
+        public static readonly SelectSetting OnColour = new("Card on colour", ["Yellow", "Orange", "Green", "Blue", "Purple"], Default: "Yellow");
+        public static readonly NumberSetting OnStrength = new("Card on strength", 0, 100, Default: 22, Unit: "%");
+
+        public static readonly SelectSetting Height = new("Card height", ["Compact", "Normal", "Large"], Default: "Normal");
+        public static readonly NumberSetting LongPress = new("Card long press", 200, 2000, Default: 500, Step: 50, Unit: "ms");
     }
 }

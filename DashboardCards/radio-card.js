@@ -10,7 +10,7 @@
  * The volume changes when the slider is released. Scrolling the page over the slider does not change it.
  */
 const STYLE = `
-  .row { display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 12px 0 10px; }
+  .row { display: flex; align-items: center; gap: 8px; height: calc(54px * var(--card-scale, 1)); padding: 0 12px 0 10px; }
   button {
     display: flex; flex: none; align-items: center; gap: 10px; height: 100%; padding: 0; border: 0; background: none; cursor: pointer;
     font: inherit; font-size: 14px; font-weight: 500; color: var(--primary-text-color); -webkit-tap-highlight-color: transparent;
@@ -18,7 +18,7 @@ const STYLE = `
   button:disabled, select:disabled { opacity: 0.4; cursor: default; }
   button:focus-visible, select:focus-visible, .volume:focus-visible { outline: 2px solid var(--primary-color); }
   .circle { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(127, 127, 127, 0.18); color: var(--state-icon-color); }
-  .on .circle { background: rgba(255, 193, 7, 0.22); color: var(--state-active-color, #ffc107); }
+  .on .circle { background: var(--card-on-fill, rgba(255, 193, 7, 0.22)); color: var(--card-on-color, var(--state-active-color, #ffc107)); }
   .off button { flex: 1 1 0; }
   .on .name, .off .volume { display: none; }
   .station { position: relative; flex: 1 1 0; min-width: 0; }
@@ -54,6 +54,12 @@ const TEMPLATE = `
 const DRAG_PX = 6;
 const missing = (state) => !state || ["unavailable", "unknown"].includes(state.state);
 
+/** A setting of the dashboard Card settings, or the default while it does not exist. */
+const setting = (hass, id, fallback) => {
+  const value = hass?.states[id]?.state;
+  if (value === undefined || value === "unavailable" || value === "unknown") return fallback;
+  return typeof fallback === "number" ? Number(value) : typeof fallback === "boolean" ? value === "on" : value;
+};
 class RadioCard extends HTMLElement {
   setConfig(config) {
     if (!config.switch || !config.station || !config.volume) throw new Error("switch, station and volume are required");
@@ -105,9 +111,15 @@ class RadioCard extends HTMLElement {
 
   _show(value) {
     this._value = value;
-    this._slider.querySelector(".fill").style.width = `${value}%`;
+    this._slider.querySelector(".fill").style.width = `${Math.min(100, (100 * value) / this._max())}%`;
     this._slider.querySelector(".value span").textContent = `${Math.round(value)}%`;
     this._slider.setAttribute("aria-valuenow", value);
+    this._slider.setAttribute("aria-valuemax", this._max());
+  }
+
+  /** The volume at the right end of the slider. */
+  _max() {
+    return setting(this._hass, "input_number.card_radio_max_volume", 100);
   }
 
   _listen() {
@@ -115,7 +127,7 @@ class RadioCard extends HTMLElement {
     let start;
     const at = (e) => {
       const box = slider.getBoundingClientRect();
-      return Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * 100);
+      return Math.round(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * this._max());
     };
     slider.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
@@ -141,7 +153,7 @@ class RadioCard extends HTMLElement {
       const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
       if (!step) return;
       e.preventDefault();
-      this._setVolume(Math.min(100, Math.max(0, this._value + step)));
+      this._setVolume(Math.min(this._max(), Math.max(0, this._value + step)));
     });
   }
 

@@ -12,7 +12,7 @@ using Xunit;
 namespace NetDaemonTest.Apps;
 
 /// <summary>Random times are always the middle of their range (MiddleRandom), so with 20 minutes variation the day runs from 10:10 to 22:00.</summary>
-public class HolidayAppTest : TestBase
+public class PresenceSimulationAppTest : TestBase
 {
     private const string LongLight = "light.example_1";
     private const string ShortLight = "light.example_2";
@@ -32,7 +32,7 @@ public class HolidayAppTest : TestBase
 
     private void Set(string entity, string state) => HaMock.Object.TriggerStateChange(entity, state);
 
-    private HolidayApp Start(DateTime time, string houseState = "Holiday", string dayNight = "Night")
+    private PresenceSimulationApp Start(DateTime time, string houseState = "Holiday", string dayNight = "Night")
     {
         ResetAllMocks();
         GoTo(time);
@@ -71,7 +71,7 @@ public class HolidayAppTest : TestBase
                         break;
                 }
             });
-        return Context.GetApp<HolidayApp>();
+        return Context.GetApp<PresenceSimulationApp>();
     }
 
     private List<(DateTime Time, double Value)> Calls(string name) => _calls.Where(x => x.Name == name).Select(x => (x.Time, x.Value)).ToList();

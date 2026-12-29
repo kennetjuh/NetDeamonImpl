@@ -6,11 +6,11 @@ using NetDaemonInterface.Observable;
 namespace NetDaemonImpl.apps.Areas;
 
 [NetDaemonApp]
-public class WasHal : AreaBase
+public class Washal : AreaBase
 {
     private readonly LightEntity light;
 
-    public WasHal(IHaContext haContext, IScheduler scheduler, ILogger<Badkamer> logger,
+    public Washal(IHaContext haContext, IScheduler scheduler, ILogger<Washal> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
     {

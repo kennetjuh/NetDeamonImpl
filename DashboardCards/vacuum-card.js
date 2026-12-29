@@ -10,7 +10,7 @@
  * Tap the name for the details.
  */
 const STYLE = `
-  .row { display: flex; align-items: center; gap: 6px; height: 54px; padding: 0 10px; }
+  .row { display: flex; align-items: center; gap: 6px; height: calc(54px * var(--card-scale, 1)); padding: 0 10px; }
   button { border: 0; font: inherit; color: var(--primary-text-color); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:disabled { opacity: 0.35; cursor: default; }
   button:focus-visible { outline: 2px solid var(--primary-color); }

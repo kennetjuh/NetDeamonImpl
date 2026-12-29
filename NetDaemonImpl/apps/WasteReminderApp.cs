@@ -12,7 +12,7 @@ namespace NetDaemonImpl.apps;
 /// Nothing is sent during Holiday. This app also reads the calendar, every hour.
 /// </summary>
 [NetDaemonApp]
-public class WasteApp : MyNetDaemonBaseApp
+public class WasteReminderApp : MyNetDaemonBaseApp
 {
     private static readonly string[] Days = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 
@@ -21,7 +21,7 @@ public class WasteApp : MyNetDaemonBaseApp
     private readonly SerialDisposable morning = new();
     private readonly SerialDisposable reminder = new();
 
-    public WasteApp(IHaContext haContext, IScheduler scheduler, ILogger<WasteApp> logger, ISettingsProvider settingsProvider,
+    public WasteReminderApp(IHaContext haContext, IScheduler scheduler, ILogger<WasteReminderApp> logger, ISettingsProvider settingsProvider,
         INotify notify, IWasteCalendar calendar)
         : base(haContext, scheduler, logger, settingsProvider)
     {

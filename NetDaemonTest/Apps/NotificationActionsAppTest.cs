@@ -9,9 +9,9 @@ using Xunit;
 
 namespace NetDaemonTest.Apps;
 
-public class NotifyHandlerAppTest : TestBase
+public class NotificationActionsAppTest : TestBase
 {
-    private Mock<ILogger<NotifyHandlerApp>> LoggerMock => Context.GetRequiredService<Mock<ILogger<NotifyHandlerApp>>>();
+    private Mock<ILogger<NotificationActionsApp>> LoggerMock => Context.GetRequiredService<Mock<ILogger<NotificationActionsApp>>>();
 
     private void SendNotificationAction(object data, string eventType = "mobile_app_notification_action")
     {
@@ -26,7 +26,7 @@ public class NotifyHandlerAppTest : TestBase
         // Arrange
         ResetAllMocks();
         NotifyMock.Setup(x => x.HandleNotificationEvent(expected));
-        var app = Context.GetApp<NotifyHandlerApp>();
+        var app = Context.GetApp<NotificationActionsApp>();
 
         // Act - the button the user pressed in the notification on the phone
         SendNotificationAction(new { title = "De deurbel gaat!", message = "", action, device_id = "phone" });
@@ -40,7 +40,7 @@ public class NotifyHandlerAppTest : TestBase
     {
         // Arrange - strict mock: any call to notify fails the test
         ResetAllMocks();
-        var app = Context.GetApp<NotifyHandlerApp>();
+        var app = Context.GetApp<NotificationActionsApp>();
 
         // Act
         SendNotificationAction(new { action = "SomethingElse" });
@@ -55,7 +55,7 @@ public class NotifyHandlerAppTest : TestBase
         // Arrange
         ResetAllMocks();
         LoggerMock.Invocations.Clear();
-        var app = Context.GetApp<NotifyHandlerApp>();
+        var app = Context.GetApp<NotificationActionsApp>();
 
         // Act
         SendNotificationAction(new { title = "Test" });
@@ -71,7 +71,7 @@ public class NotifyHandlerAppTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        var app = Context.GetApp<NotifyHandlerApp>();
+        var app = Context.GetApp<NotificationActionsApp>();
 
         // Act
         SendNotificationAction(new { action = "RefreshHouseState" }, eventType: "zha_event");
@@ -85,7 +85,7 @@ public class NotifyHandlerAppTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        var app = Context.GetApp<NotifyHandlerApp>();
+        var app = Context.GetApp<NotificationActionsApp>();
 
         // Act - must not throw
         SendNotificationAction(null!);

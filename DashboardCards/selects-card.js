@@ -12,7 +12,7 @@
  * Tap the name for the details of the first dropdown.
  */
 const STYLE = `
-  .row { display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 12px 0 10px; }
+  .row { display: flex; align-items: center; gap: 8px; height: calc(54px * var(--card-scale, 1)); padding: 0 12px 0 10px; }
   button {
     display: flex; flex: 1 0 auto; align-items: center; gap: 10px; height: 100%; padding: 0; border: 0; background: none;
     font: inherit; font-size: 14px; font-weight: 500; color: var(--primary-text-color); cursor: pointer;

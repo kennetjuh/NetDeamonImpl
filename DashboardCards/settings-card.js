@@ -17,13 +17,20 @@
  *     items:
  *       - { entity: input_number.night_sun_below, name: Sun }
  *       - { entity: input_button.start, name: Start, icon: mdi:play, confirmation: Start now? }
+ *   - name: Beeps                # a table: a row with columns, then rows with a name; a row without a name ends it
+ *     columns: [Number, Length, ""]    # an empty name is for a button without a name, which shows only its icon
+ *   - name: Arming
+ *     items:
+ *       - { entity: input_number.beeps, unit: "" }
+ *       - { entity: input_number.beep_length, unit: "" }
+ *       - { entity: input_button.test, icon: mdi:play, title: Hear it }
  *
  * A number or time is saved when the box is left or with Enter. The range of a number shows above the box while it is being
  * edited; a number outside it is refused. A time is always in 24 hours and can be typed without the colon: 2030 is 20:30.
  */
 const STYLE = `
   ha-card { padding: 0 12px; }
-  .row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 0; box-sizing: border-box; font-size: 14px; }
+  .row { display: flex; align-items: center; gap: 8px; min-height: calc(48px * var(--card-scale, 1)); padding: 6px 0; box-sizing: border-box; font-size: 14px; }
   .row + .row { border-top: 1px solid var(--divider-color); }
   .name { flex: 1 1 0; min-width: 72px; line-height: 17px; }
   .title { display: flex; align-items: center; gap: 10px; flex: 1 0 auto; font-weight: 500; --mdc-icon-size: 22px; }
@@ -34,13 +41,23 @@ const STYLE = `
   .full .items > * { flex: 1 1 0; }
   .label { display: block; margin-bottom: 1px; font-size: 11px; line-height: 14px; text-align: center; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .field { min-width: 0; }
-  .field, .column { width: 78px; }
+  .field, .column { width: var(--field, 78px); }
+  /* Rows of a table with their own names above the boxes */
+  .table { min-height: calc(40px * var(--card-scale, 1)); padding: 3px 0; }
+  .row + .table:not(.names) { border-top: 0; }
+  .names { min-height: 24px; padding: 6px 0 0; }
+  .chip.icon { flex: none; width: 34px; padding: 0; }
+  .names .column:empty { width: 34px; }
+  .field:has(select) { width: auto; }  /* as wide as its longest option */
   .full .field { width: auto; }
+  .full .field:has(select) { flex-grow: 1.6; }
+  /* Five or six buttons: three on a line */
+  .full .items:has(> .chip:nth-child(5)):not(:has(> :nth-child(7))) > * { flex-basis: 30%; }
   .column { text-align: center; font-size: 11px; line-height: 14px; color: var(--secondary-text-color); }
   .columns { min-height: 40px; }
 
   .box, .chip {
-    display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; height: 34px; border: 0; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; height: calc(34px * var(--card-scale, 1)); border: 0; border-radius: 8px;
     font: inherit; font-size: 14px; color: var(--primary-text-color); background: rgba(127, 127, 127, 0.18);
   }
   .box { position: relative; cursor: text; }
@@ -63,14 +80,14 @@ const STYLE = `
   .chip { padding: 0 10px 0 7px; font-size: 13px; line-height: 15px; cursor: pointer; --mdc-icon-size: 18px; -webkit-tap-highlight-color: transparent; }
   .chip:focus-visible { outline: 2px solid var(--primary-color); }
   .chip ha-icon { flex: none; color: var(--secondary-text-color); }
-  .chip.on { background: rgba(255, 193, 7, 0.22); }
-  .chip.on ha-icon { color: var(--state-active-color, #ffc107); }
+  .chip.on { background: var(--card-on-fill, rgba(255, 193, 7, 0.22)); }
+  .chip.on ha-icon { color: var(--card-on-color, var(--state-active-color, #ffc107)); }
   .off { opacity: 0.4; pointer-events: none; }
 
   .select { position: relative; min-width: 0; }
-  .select ha-icon { position: absolute; display: flex; right: 6px; top: 7px; --mdc-icon-size: 20px; pointer-events: none; }
+  .select ha-icon { position: absolute; display: flex; right: 4px; top: calc(17px * var(--card-scale, 1) - 10px); --mdc-icon-size: 20px; pointer-events: none; }
   select {
-    width: 100%; height: 34px; padding: 0 28px 0 12px; border: 0; border-radius: 8px; appearance: none; font: inherit; text-overflow: ellipsis;
+    width: 100%; height: calc(34px * var(--card-scale, 1)); padding: 0 24px 0 10px; border: 0; border-radius: 8px; appearance: none; font: inherit; text-overflow: ellipsis;
     cursor: pointer; color: var(--primary-text-color); background: rgba(127, 127, 127, 0.18);
   }
   select:focus-visible { outline: 2px solid var(--primary-color); }
@@ -94,6 +111,8 @@ const parseTime = (text) => {
   const [, hours, minutes] = text.trim().match(/^([01]?\d|2[0-3])[:.]?([0-5]\d)$/) ?? [];
   return hours && `${hours.padStart(2, "0")}:${minutes}`;
 };
+/** More boxes behind a name: smaller ones. */
+const narrow = (line, count) => count > 2 && line.style.setProperty("--field", count > 3 ? "46px" : "56px");
 const domainOf = (entity) => entity.split(".")[0];
 
 class SettingsCard extends HTMLElement {
@@ -107,12 +126,18 @@ class SettingsCard extends HTMLElement {
       const names = columns.map((column) => create("div", "column", column));
       const head = create("div", names.length ? "row columns" : "row wrap", create("div", "title", ...(icon ? [createIcon(icon)] : []), title));
       if (items.length || names.length) head.append(create("div", "items", ...items.map((item) => this._control(item, "")), ...names));
+      narrow(head, items.length);
       card.append(head);
     }
-    for (const { name, items: controls } of rows) {
-      const line = create("div", name ? "row" : "row full");
+    let table = false;
+    for (const { name, items: controls = [], columns: names } of rows) {
+      // A row with columns starts a table, a row without a name ends it
+      table = Boolean(names) || (table && Boolean(name));
+      const line = create("div", `row${name ? "" : " full"}${table ? " table" : ""}${names ? " names" : ""}`);
       if (name) line.append(create("div", "name", name));
-      line.append(create("div", "items", ...controls.map((item) => this._control(item, name ?? title, !columns.length))));
+      line.append(create("div", "items", ...(names ?? []).map((column) => create("div", "column", column)),
+        ...controls.map((item) => this._control(item, name ?? title, !columns.length && !table))));
+      if (name) narrow(line, table ? 3 : controls.length);
       card.append(line);
     }
     this.shadowRoot.replaceChildren(create("style", "", STYLE), card);
@@ -150,8 +175,12 @@ class SettingsCard extends HTMLElement {
     };
   }
 
-  _button(item) {
-    const el = create("button", "chip", createIcon(item.icon ?? "mdi:gesture-tap"), item.name ?? "");
+  _button(item, label) {
+    const el = create("button", item.name ? "chip" : "chip icon", createIcon(item.icon ?? "mdi:gesture-tap"), item.name ?? "");
+    if (!item.name) {
+      el.title = item.title ?? label;
+      el.setAttribute("aria-label", el.title);
+    }
     // Home Assistant itself carries out the action, including the confirmation
     const action = {
       action: "perform-action", perform_action: `${domainOf(item.entity)}.press`, target: { entity_id: item.entity },

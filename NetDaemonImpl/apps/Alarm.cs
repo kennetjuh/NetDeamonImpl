@@ -11,11 +11,11 @@ namespace NetDaemonImpl.apps
     /// <summary>
     /// The house alarm, a state machine stored in the setting Alarm state (input_select.alarm_state):
     /// Disarmed -> Arming -> Armed -> Triggering -> Triggered.
-    /// - Arming: three beeps, the alarm lights red once, Armed after the arm delay.
-    /// - Triggering: a beep per interval and flashing red lights, then Triggered.
+    /// - Arming: beeps, the alarm lights red, Armed after the arm delay.
+    /// - Triggering: a few beeps per interval and flashing red lights, then Triggered.
     /// - Triggered: siren loud, announcement in the house, phone notifications. The lights keep flashing until Disarmed.
-    /// - Disarmed: the lights back as they were and two fast beeps.
-    /// All times are settings (Settings.Alarm). After a restart the stored state is kept and its timer starts again.
+    /// - Disarmed: the lights back as they were and two fast beeps by default.
+    /// All times and beeps are settings (Settings.Alarm, AlarmBeeps, AlarmLights); the Test buttons only work while Disarmed. After a restart the stored state is kept and its timer starts again.
     /// This public version is not complete: the parts of the house that drive it are left out.
     /// </summary>
     [NetDaemonApp]
@@ -31,6 +31,15 @@ namespace NetDaemonImpl.apps
         public static readonly TimeSpan ButtonFlashDelay = TimeSpan.FromSeconds(1);
 
         private static readonly IReadOnlyCollection<int> Red = [255, 0, 0];
+
+        /// <summary>The Test button of Triggering plays this many intervals.</summary>
+        public const int TestIntervals = 3;
+
+        private sealed record BeepSettings(NumberSetting Count, NumberSetting Length, NumberSetting Pause, ButtonSetting Test);
+
+        private static readonly BeepSettings ArmingBeeps = new(Settings.AlarmBeeps.ArmingCount, Settings.AlarmBeeps.ArmingLength, Settings.AlarmBeeps.ArmingPause, Settings.AlarmBeeps.ArmingTest);
+        private static readonly BeepSettings TriggeringBeeps = new(Settings.AlarmBeeps.TriggeringCount, Settings.AlarmBeeps.TriggeringLength, Settings.AlarmBeeps.TriggeringPause, Settings.AlarmBeeps.TriggeringTest);
+        private static readonly BeepSettings DisarmingBeeps = new(Settings.AlarmBeeps.DisarmingCount, Settings.AlarmBeeps.DisarmingLength, Settings.AlarmBeeps.DisarmingPause, Settings.AlarmBeeps.DisarmingTest);
 
         private enum LightsAfter { Nothing, Restore, TurnOff }
 
@@ -49,6 +58,7 @@ namespace NetDaemonImpl.apps
         private string reason = "Alarm";
         private string? alarmImage;
         private bool alarmNotificationSent;
+        private bool beeping;
 
         public AlarmApp(IHaContext haContext, IScheduler scheduler, ILogger<AlarmApp> logger, ISettingsProvider settingsProvider,
             IHouseStateEvents houseStateEvents, INotify notify, IAlarmImageCreator imageCreator)
@@ -66,6 +76,9 @@ namespace NetDaemonImpl.apps
             Resume();
 
             SubscribeToSetting(Settings.Alarm.State, ChangedInHomeAssistant);
+            SubscribeToTest(ArmingBeeps, () => Beep(ArmingBeeps));
+            SubscribeToTest(DisarmingBeeps, () => Beep(DisarmingBeeps));
+            SubscribeToTest(TriggeringBeeps, TestTriggeringBeeps);
             SubscribeToShared(houseStateEvents.Event.Where(x => x.ArmAlarm), _ => Enter(AlarmStateEnum.Arming, fromButton: true));
             SubscribeToShared(notify.ActionPressed.Where(x => x == NotifyActionEnum.AlarmDisarm), _ => Enter(AlarmStateEnum.Disarmed));
         }
@@ -146,7 +159,18 @@ namespace NetDaemonImpl.apps
         private void StartArming(bool fromButton)
         {
             StopFlashing();
-            sound.Disposable = Beeps(3, Ms(Settings.AlarmBeeps.PauseAtArming));
+            Beep(ArmingBeeps);
+            FlashAtArming(fromButton);
+            phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.ArmedAfter), () => Enter(AlarmStateEnum.Armed));
+        }
+
+        private void FlashAtArming(bool fromButton)
+        {
+            var flashes = (int)_settingsProvider.Get(Settings.AlarmLights.RedFlashesAtArming);
+            if (flashes == 0)
+            {
+                return;
+            }
             var delay = fromButton ? ButtonFlashDelay : TimeSpan.Zero;
             // A house state turns the lights off anyway: turn them off after the flash, instead of
             // restoring a snapshot that may be taken while that change is still on its way.
@@ -158,17 +182,23 @@ namespace NetDaemonImpl.apps
             {
                 SaveLights();
             }
-            var steps = new CompositeDisposable(_scheduler.Schedule(delay + Ms(Settings.AlarmLights.RedTimeAtArming), () => StopFlashing()));
-            if (delay == TimeSpan.Zero)
+            var time = Ms(Settings.AlarmLights.RedTimeAtArming);
+            var steps = new CompositeDisposable();
+            for (var i = 0; i < flashes; i++)
             {
-                RedOn();
-            }
-            else
-            {
-                steps.Add(_scheduler.Schedule(delay, RedOn));
+                var start = delay + time * 2 * i;
+                if (start == TimeSpan.Zero)
+                {
+                    RedOn();
+                }
+                else
+                {
+                    steps.Add(_scheduler.Schedule(start, RedOn));
+                }
+                // The last flash ends with the lights as they must be
+                steps.Add(_scheduler.Schedule(start + time, i == flashes - 1 ? () => StopFlashing() : RedOff));
             }
             flash.Disposable = steps;
-            phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.ArmedAfter), () => Enter(AlarmStateEnum.Armed));
         }
 
         /// <summary>Starts Triggering while Armed. The reason is shown in the alarm notification.</summary>
@@ -184,7 +214,7 @@ namespace NetDaemonImpl.apps
 
         private void StartTriggering()
         {
-            sound.Disposable = Every(Ms(Settings.AlarmBeeps.BeepAndFlashInterval), () => Beeps(1, TimeSpan.Zero));
+            StartTriggeringBeeps();
             StartFlashing();
             phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.TriggeringTime), () => Enter(AlarmStateEnum.Triggered));
         }
@@ -193,6 +223,7 @@ namespace NetDaemonImpl.apps
         {
             phaseTimer.Disposable = null;
             sound.Disposable = null;
+            beeping = false;
             if (lightsAfter != LightsAfter.Restore)
             {
                 StartFlashing();
@@ -227,9 +258,10 @@ namespace NetDaemonImpl.apps
         private void Disarm()
         {
             phaseTimer.Disposable = null;
-            _entities.Select.SireneState.SelectOption("mute");
+            sound.Disposable = null;
+            SirenOff();
             StopFlashing();
-            sound.Disposable = Beeps(2, Ms(Settings.AlarmBeeps.PauseAtDisarming));
+            Beep(DisarmingBeeps);
             if (alarmNotificationSent)
             {
                 alarmNotificationSent = false;
@@ -237,26 +269,90 @@ namespace NetDaemonImpl.apps
             }
         }
 
-        /// <summary>Beeps on the siren at low volume: on for the beep length, then the pause.</summary>
-        private IDisposable Beeps(int count, TimeSpan pause)
+        /// <summary>A Test button on the dashboard. Only while Disarmed: a test never disturbs the alarm itself.</summary>
+        private void SubscribeToTest(BeepSettings beeps, Action play) => SubscribeToShared(_settingsProvider.Presses(beeps.Test), _ =>
         {
-            var beep = Ms(Settings.AlarmBeeps.Length);
-            _entities.Select.SireneVolume.SelectOption("LOW");
+            if (state == AlarmStateEnum.Disarmed)
+            {
+                play();
+            }
+        });
+
+        private void StartTriggeringBeeps()
+        {
+            StopBeeps();
+            sound.Disposable = TriggeringPattern();
+        }
+
+        /// <summary>Three intervals, enough to hear how it sounds.</summary>
+        private void TestTriggeringBeeps()
+        {
+            var interval = Ms(Settings.AlarmBeeps.BeepAndFlashInterval);
+            StopBeeps();
+            sound.Disposable = new CompositeDisposable(TriggeringPattern(), _scheduler.Schedule(interval * TestIntervals - TimeSpan.FromTicks(1), StopBeeps));
+        }
+
+        private IDisposable TriggeringPattern() => Every(Ms(Settings.AlarmBeeps.BeepAndFlashInterval), TriggeringBeepsOnce);
+
+        /// <summary>The beeps of one interval, without the ones that do not fit in it.</summary>
+        private IDisposable TriggeringBeepsOnce()
+        {
+            var length = Ms(TriggeringBeeps.Length);
+            var pause = Ms(TriggeringBeeps.Pause);
+            var fit = (int)((Ms(Settings.AlarmBeeps.BeepAndFlashInterval) + pause) / (length + pause));
+            return Beeps(Math.Min(Count(TriggeringBeeps), Math.Max(1, fit)), length, pause);
+        }
+
+        private void Beep(BeepSettings beeps)
+        {
+            StopBeeps();
+            sound.Disposable = Beeps(Count(beeps), Ms(beeps.Length), Ms(beeps.Pause));
+        }
+
+        /// <summary>Ends the beeps. A beep that is on goes off here, because its own end is no longer planned.</summary>
+        private void StopBeeps()
+        {
+            sound.Disposable = null;
+            if (beeping)
+            {
+                SirenOff();
+            }
+        }
+
+        private void SirenOff()
+        {
+            beeping = false;
+            _entities.Select.SireneState.SelectOption("mute");
+        }
+
+        private int Count(BeepSettings beeps) => (int)_settingsProvider.Get(beeps.Count);
+
+        /// <summary>Beeps on the siren, never at the volume of the real alarm: on for the length, then the pause.</summary>
+        private IDisposable Beeps(int count, TimeSpan length, TimeSpan pause)
+        {
             var steps = new CompositeDisposable();
+            if (count == 0)
+            {
+                return steps;
+            }
+            _entities.Select.SireneVolume.SelectOption(_settingsProvider.Get(Settings.AlarmBeeps.Volume) == "Middle" ? "MIDDLE" : "LOW");
+            BeepOn();
             for (var i = 0; i < count; i++)
             {
-                var start = (beep + pause) * i;
-                if (i == 0)
+                var start = (length + pause) * i;
+                if (i > 0)
                 {
-                    _entities.Select.SireneState.SelectOption("light_voice");
+                    steps.Add(_scheduler.Schedule(start, BeepOn));
                 }
-                else
-                {
-                    steps.Add(_scheduler.Schedule(start, () => _entities.Select.SireneState.SelectOption("light_voice")));
-                }
-                steps.Add(_scheduler.Schedule(start + beep, () => _entities.Select.SireneState.SelectOption("mute")));
+                steps.Add(_scheduler.Schedule(start + length, SirenOff));
             }
             return steps;
+        }
+
+        private void BeepOn()
+        {
+            beeping = true;
+            _entities.Select.SireneState.SelectOption("light_voice");
         }
 
         /// <summary>Red for the first half of each beep and flash interval, until stopped. Saves the lights first.</summary>

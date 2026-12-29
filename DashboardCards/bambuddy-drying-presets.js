@@ -72,12 +72,12 @@
     return el;
   };
 
-  // The number Bambuddy gives a unit: "AMS A" is 0, "AMS B" is 1, "AMS 3H" is 32.
+  // The number Bambuddy gives a unit: "AMS A" is 0, "AMS B" is 1, "AMS 3H" is 32, "AMS HT A" is 128.
   const unitId = (unit) => {
     const name = unit?.querySelector(".unit-name")?.textContent.trim() ?? "";
     if (name === "AMS 3H") return 32;
-    const letter = name.match(/^AMS ([A-D])$/)?.[1];
-    return letter ? letter.charCodeAt(0) - 65 : undefined;
+    const [, ht, letter] = name.match(/^AMS\s(HT\s)?([A-H])$/) ?? [];
+    return letter ? letter.charCodeAt(0) - 65 + (ht ? 128 : 0) : undefined;
   };
 
   const bambuddy = async (hass, service, data = {}) => {
@@ -190,7 +190,10 @@
       button.dataset.mode = key;
       button.addEventListener("click", () => {
         mode = key;
-        input.value = key === "later" ? "2" : key === "at" ? "22:00" : "";
+        const helper = (id) => card.hass.states[id]?.state;
+        const hours = Number(helper("input_number.card_drying_later")) || 2;
+        const time = helper("input_datetime.card_drying_at")?.match(/^\d\d:\d\d/)?.[0] ?? "22:00";
+        input.value = key === "later" ? String(hours) : key === "at" ? time : "";
         show();
       });
       modes.append(button);

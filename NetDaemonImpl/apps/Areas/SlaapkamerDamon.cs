@@ -10,7 +10,7 @@ public class SlaapkamerDamon : AreaBase
 {
     private readonly LightEntity light;
 
-    public SlaapkamerDamon(IHaContext haContext, IScheduler scheduler, ILogger<Badkamer> logger,
+    public SlaapkamerDamon(IHaContext haContext, IScheduler scheduler, ILogger<SlaapkamerDamon> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
     {

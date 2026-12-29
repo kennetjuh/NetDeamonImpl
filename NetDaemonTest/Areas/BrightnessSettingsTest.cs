@@ -60,7 +60,7 @@ public class BrightnessSettingsTest : TestBase
     public void RoomsWithOneLight_UseTheirOwnRange()
     {
         Check<Inkom>(ButtonAreas.Inkom.Buttons[0], Entities.Light.Inkom, BrightnessByDaylight.InkomDark, BrightnessByDaylight.InkomBright);
-        Check<WasHal>(ButtonAreas.Washal.Buttons[0], Entities.Light.Washal, BrightnessByDaylight.WashalDark, BrightnessByDaylight.WashalBright);
+        Check<Washal>(ButtonAreas.Washal.Buttons[0], Entities.Light.Washal, BrightnessByDaylight.WashalDark, BrightnessByDaylight.WashalBright);
         Check<Eetkamer>(ButtonAreas.Eetkamer.Buttons[0], Entities.Light.Eetkamer, BrightnessByDaylight.EetkamerDark, BrightnessByDaylight.EetkamerBright);
         Check<SlaapkamerKen>(ButtonAreas.SlaapkamerKen.Buttons[0], Entities.Light.SlaapkamerKen, BrightnessByDaylight.SlaapkamerKenDark, BrightnessByDaylight.SlaapkamerKenBright);
         Check<SlaapkamerDamon>(ButtonAreas.SlaapkamerDamon.Buttons[0], Entities.Light.SlaapkamerDamon, BrightnessByDaylight.SlaapkamerDamonDark, BrightnessByDaylight.SlaapkamerDamonBright);
@@ -76,9 +76,9 @@ public class BrightnessSettingsTest : TestBase
     }
 
     [Fact]
-    public void Halboven_BothLightsUseTheSameRange()
+    public void HalBoven_BothLightsUseTheSameRange()
     {
-        Start<Halboven>();
+        Start<HalBoven>();
 
         Press(ButtonAreas.HalBoven.HalBoven1);
 
@@ -145,7 +145,7 @@ public class BrightnessSettingsTest : TestBase
     [Fact]
     public void House_HomeFromInkom()
     {
-        Start<HouseApp>();
+        Start<HouseStateApp>();
 
         houseStates.OnNext(new HouseStateEvent(HouseStateEnum.Home, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue)));
 
@@ -157,7 +157,7 @@ public class BrightnessSettingsTest : TestBase
     [Fact]
     public void House_BankButtonAndNightAndSleeping()
     {
-        Start<HouseApp>();
+        Start<HouseStateApp>();
 
         Press(ButtonAreas.Woonkamer.Bank);
         dayNight.OnNext(new DayNightEvent(DayNightEnum.Night));

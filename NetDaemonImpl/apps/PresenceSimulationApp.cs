@@ -12,7 +12,7 @@ namespace NetDaemonImpl.apps;
 /// The lights, times and other values in this public version are examples.
 /// </summary>
 [NetDaemonApp]
-public class HolidayApp : MyNetDaemonBaseApp
+public class PresenceSimulationApp : MyNetDaemonBaseApp
 {
     /// <summary>Time to leave: the lights of the house state and the flash of the alarm come first.</summary>
     internal static readonly TimeSpan StartDelay = TimeSpan.FromMinutes(2);
@@ -35,7 +35,7 @@ public class HolidayApp : MyNetDaemonBaseApp
     private DateTime windowStart;
     private DateTime windowEnd;
 
-    public HolidayApp(IHaContext haContext, IScheduler scheduler, ILogger<HolidayApp> logger, ISettingsProvider settingsProvider,
+    public PresenceSimulationApp(IHaContext haContext, IScheduler scheduler, ILogger<PresenceSimulationApp> logger, ISettingsProvider settingsProvider,
         ILightControl lightControl, Random random)
         : base(haContext, scheduler, logger, settingsProvider)
     {

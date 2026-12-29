@@ -215,7 +215,7 @@ namespace NetDaemonImpl.apps.Areas
             SubscribeToMotionSensor(_entities.BinarySensor.MotionEetkamer);
             SubscribeToShared(houseStateEvents.Event, _ => ResetMotionState());
             // This press turns the lights off outside the area: without a reset the area could stay in manual mode
-            SubscribeToShared(buttonEvents.Event.Where(HouseApp.IsBankSinglePress), _ => ResetMotionState());
+            SubscribeToShared(buttonEvents.Event.Where(HouseStateApp.IsBankSinglePress), _ => ResetMotionState());
         }
     }
 }
