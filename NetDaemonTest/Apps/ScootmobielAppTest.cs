@@ -35,14 +35,14 @@ public class ScootmobielAppTest : TestBase
         ResetAllMocks();
         GoTo(time);
         HaMock.Object.TriggerStateChange(Plug, plug);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.Charging)).Returns(() => _enabled);
+        SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.ChargeOnSchedule)).Returns(() => _enabled);
         SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.StartTime)).Returns(() => _start);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.Duration)).Returns(() => _duration);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.Interval)).Returns(() => _interval);
-        SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.Charging)).Returns(_enabledChanges);
+        SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.ChargingTime)).Returns(() => _duration);
+        SettingsProviderMock.Setup(x => x.Get(Settings.Scootmobiel.ChargeEvery)).Returns(() => _interval);
+        SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.ChargeOnSchedule)).Returns(_enabledChanges);
         SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.StartTime)).Returns(_startChanges);
-        SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.Duration)).Returns(_durationChanges);
-        SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.Interval)).Returns(_intervalChanges);
+        SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.ChargingTime)).Returns(_durationChanges);
+        SettingsProviderMock.Setup(x => x.Changes(Settings.Scootmobiel.ChargeEvery)).Returns(_intervalChanges);
         HaMock.Setup(x => x.CallService("switch", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()))
             .Callback<string, string, ServiceTarget?, object?>((_, service, target, _) =>
             {

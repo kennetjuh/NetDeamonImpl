@@ -8,14 +8,11 @@ namespace NetDaemonInterface;
 
 /// <summary>
 /// A setting that lives in Home Assistant as a helper. Define settings in Settings.cs;
-/// `dotnet run --project Generate` creates and updates the helpers and the settings dashboard.
+/// `dotnet run --project Generate` creates and updates the helpers.
 /// </summary>
 public abstract record Setting(string Name, string? EntityIdOverride)
 {
     public abstract string Domain { get; }
-
-    /// <summary>A shorter name for the settings dashboard, for when the full name does not fit on a phone.</summary>
-    public string? DashboardName { get; init; }
 
     /// <summary>The helper's entity id: the domain plus the name as Home Assistant makes it, unless overridden.</summary>
     public string EntityId => EntityIdOverride ?? $"{Domain}.{Slugify(Name)}";
@@ -67,51 +64,22 @@ public sealed record SelectSetting(string Name, IReadOnlyList<string> Options, s
     public override string Domain => "input_select";
 }
 
-/// <summary>The icon of a section on the settings dashboard, for example "mdi:bell".</summary>
-[AttributeUsage(AttributeTargets.Class)]
-public sealed class SettingsIconAttribute(string icon) : Attribute
+/// <summary>A button that starts something in NetDaemon (input_button). It has no value; react to it with ISettingsProvider.Presses.</summary>
+public sealed record ButtonSetting(string Name, string? EntityIdOverride = null)
+    : Setting(Name, EntityIdOverride)
 {
-    public string Icon { get; } = icon;
-}
-
-/// <summary>A group of settings: one nested class in Settings, one section on the settings dashboard.</summary>
-public sealed record SettingSection(string Title, IReadOnlyList<Setting> Settings, string Icon = SettingSection.DefaultIcon)
-{
-    public const string DefaultIcon = "mdi:cog";
+    public override string Domain => "input_button";
 }
 
 public static class SettingCatalog
 {
-    /// <summary>All sections of <see cref="Settings"/>, in the order of the code.</summary>
-    public static IReadOnlyList<SettingSection> Sections { get; } = Read(typeof(Settings));
+    /// <summary>All settings in <see cref="Settings"/>.</summary>
+    public static IReadOnlyList<Setting> All { get; } = typeof(Settings).GetNestedTypes(BindingFlags.Public).SelectMany(Of).ToList();
 
-    public static IReadOnlyList<SettingSection> Read(Type root) =>
-        root.GetNestedTypes(BindingFlags.Public)
-            .Select(type => new SettingSection(
-                Title(type.Name),
-                type.GetFields(BindingFlags.Public | BindingFlags.Static)
-                    .Where(f => typeof(Setting).IsAssignableFrom(f.FieldType))
-                    .Select(f => (Setting)f.GetValue(null)!)
-                    .ToList(),
-                type.GetCustomAttribute<SettingsIconAttribute>()?.Icon ?? SettingSection.DefaultIcon))
-            .Where(section => section.Settings.Count > 0)
+    /// <summary>The settings of one group, in the order of the code.</summary>
+    public static IReadOnlyList<Setting> Of(Type group) =>
+        group.GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => typeof(Setting).IsAssignableFrom(f.FieldType))
+            .Select(f => (Setting)f.GetValue(null)!)
             .ToList();
-
-    /// <summary>"NightBrightness" becomes "Night brightness".</summary>
-    public static string Title(string typeName)
-    {
-        var sb = new StringBuilder();
-        foreach (var c in typeName)
-        {
-            if (char.IsUpper(c) && sb.Length > 0)
-            {
-                sb.Append(' ').Append(char.ToLowerInvariant(c));
-            }
-            else
-            {
-                sb.Append(c);
-            }
-        }
-        return sb.ToString();
-    }
 }

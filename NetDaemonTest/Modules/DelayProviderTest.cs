@@ -12,7 +12,7 @@ namespace NetDaemonTest.Modules
         {
             // Arrange
             var settings = new Mock<ISettingsProvider>(MockBehavior.Strict);
-            settings.Setup(x => x.Get(Settings.Motion.OffDelay)).Returns(7);
+            settings.Setup(x => x.Get(Settings.Motion.LightsOffAfter)).Returns(7);
 
             // Act
             var delayProvider = new DelayProvider(settings.Object);

@@ -15,9 +15,11 @@ public class LightControl : ILightControl
     private ILogger<LightControl> Logger { get; }
     private readonly Entities Entities;
     private readonly Services Services;
+    private readonly ISettingsProvider settingsProvider;
 
-    public LightControl([FromKeyedServices(SharedHaContext.Key)] IHaContext haContext, ILuxBasedBrightness luxBasedBrightness, ILogger<LightControl> logger)
+    public LightControl([FromKeyedServices(SharedHaContext.Key)] IHaContext haContext, ILuxBasedBrightness luxBasedBrightness, ISettingsProvider settingsProvider, ILogger<LightControl> logger)
     {
+        this.settingsProvider = settingsProvider;
         Logger = logger;
         LuxBasedBrightness = luxBasedBrightness;
         Entities = new Entities(haContext);
@@ -83,8 +85,8 @@ public class LightControl : ILightControl
         var currentBrightness = light.Attributes?.Brightness;
 
         return light.IsOn() && currentBrightness.HasValue
-            ? SetLight(light, Math.Min(currentBrightness.Value + Constants.doubleClick_increment, 255))
-            : SetLight(light, Constants.doubleClick_brightness);
+            ? SetLight(light, Math.Min(currentBrightness.Value + settingsProvider.Get(Settings.BrightnessButtonPresses.DoubleStepUp), 255))
+            : SetLight(light, settingsProvider.Get(Settings.BrightnessButtonPresses.DoubleWhenOff));
     }
 
     internal bool ButtonLongPress(LightEntity light)
@@ -92,8 +94,8 @@ public class LightControl : ILightControl
         var currentBrightness = light.Attributes?.Brightness;
 
         return light.IsOn() && currentBrightness.HasValue
-            ? SetLight(light, Math.Max(currentBrightness.Value - Constants.longPress_decrement, 1))
-            : SetLight(light, Constants.longPress_brightness);
+            ? SetLight(light, Math.Max(currentBrightness.Value - settingsProvider.Get(Settings.BrightnessButtonPresses.LongStepDown), 1))
+            : SetLight(light, settingsProvider.Get(Settings.BrightnessButtonPresses.LongWhenOff));
     }
 
     /// <inheritdoc/>   

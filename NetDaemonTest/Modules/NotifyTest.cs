@@ -15,6 +15,7 @@ namespace NetDaemonTest.Modules
         private const string VoordeurUrl = "https://frigate.example.com/#voordeur";
         private static readonly IOptions<FrigateSettings> FrigateOptions = Options.Create(new FrigateSettings { VoordeurUrl = VoordeurUrl });
         private readonly Mock<IThinginoClient> thinginoClientMock = new();
+        private readonly Mock<ISettingsProvider> settingsProviderMock = new();
 
         [Theory]
         [InlineData("title", "message")]
@@ -29,7 +30,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyGsmKen(title, message, NotifyPriorityEnum.high);
@@ -52,7 +53,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyGsmKenDeurbel(image);
@@ -71,7 +72,7 @@ namespace NetDaemonTest.Modules
                 .Callback<string, string, ServiceTarget?, object?>((_, _, _, p) => data = (RecordNotifyData)((NotifyMobileAppA53Parameters)p!).Data!);
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyGsmKenChoices("Heating", "Question", NotifyTagEnum.Heating,
@@ -80,6 +81,21 @@ namespace NetDaemonTest.Modules
             // Assert
             Assert.Equal("Heating", data!.tag);
             Assert.Equal([("HeatingKidsWeek", "Back to Kids week"), ("Heating17", "17°")], data.actions!.Select(x => (x.action!, x.title!)));
+        }
+
+        [Fact]
+        public void NotifyGsmKenPersistent_PersistentWithTagAndButton()
+        {
+            var sut = CreateNotify();
+
+            sut.NotifyGsmKenPersistent("Afval", "Morgen", NotifyTagEnum.Waste, [NotifyActionEnum.WasteDone]);
+
+            var call = Assert.Single(ServiceCalls());
+            var parameters = (NotifyMobileAppA53Parameters)call.Arguments[3]!;
+            var data = (RecordNotifyData)parameters.Data!;
+            Assert.Equal(("Afval", "Morgen"), (parameters.Title, parameters.Message));
+            Assert.Equal(("true", "Waste", "high"), (data.persistent, data.tag, data.importance));
+            Assert.Equal(("WasteDone", "Gedaan"), data.actions!.Select(x => (x.action, x.title)).Single());
         }
 
         [Theory]
@@ -95,7 +111,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyGsmKenTTS(message);
@@ -118,7 +134,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyHouse(message);
@@ -139,7 +155,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.Clear(NotifyTagEnum.OpenCloseTuindeur);
@@ -161,7 +177,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyGsmKen("", "", NotifyPriorityEnum.high, tag, null);
@@ -183,7 +199,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyHouseStateGsmKen("", "", "image", NotifyPriorityEnum.high, null);
@@ -206,7 +222,7 @@ namespace NetDaemonTest.Modules
 
             var optionsMock = new Mock<IOptions<ThinginoSettings>>();
             optionsMock.Setup(o => o.Value).Returns(new ThinginoSettings());
-            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions);
+            var sut = new Notify(haContextMock.Object, thinginoClientMock.Object, optionsMock.Object, FrigateOptions, settingsProviderMock.Object);
 
             // Act
             sut.NotifyGsmKen("", "", NotifyPriorityEnum.high, null, new() { action });
@@ -219,7 +235,7 @@ namespace NetDaemonTest.Modules
         private Notify CreateNotify(ThinginoSettings? settings = null, string? voordeurUrl = VoordeurUrl)
         {
             SetupMocks();
-            return new Notify(haContextMock.Object, thinginoClientMock.Object, Options.Create(settings ?? new ThinginoSettings()), Options.Create(new FrigateSettings { VoordeurUrl = voordeurUrl }));
+            return new Notify(haContextMock.Object, thinginoClientMock.Object, Options.Create(settings ?? new ThinginoSettings()), Options.Create(new FrigateSettings { VoordeurUrl = voordeurUrl }), settingsProviderMock.Object);
         }
 
         private List<IInvocation> ServiceCalls() => haContextMock.Invocations.Where(i => i.Method.Name == nameof(IHaContext.CallService)).ToList();
@@ -238,12 +254,14 @@ namespace NetDaemonTest.Modules
             Assert.Equal(2, calls.Count);
             Assert.All(calls, c => Assert.Equal("mobile_app_a53", c.Arguments[1]));
             var message = (NotifyMobileAppA53Parameters)calls[0].Arguments[3]!;
-            Assert.Equal("Alarm triggered", message.Title);
+            Assert.Equal("Alarm gaat af!", message.Title);
+            // The notification with the picture has the same tag, so it replaces this one
+            Assert.Equal("Alarm", ((RecordNotifyData)message.Data!).tag);
             Assert.Equal("high", ((RecordNotifyData)message.Data!).importance);
             var spoken = (NotifyMobileAppA53Parameters)calls[1].Arguments[3]!;
             Assert.Equal("TTS", spoken.Message);
             Assert.Equal("alarm_stream_max", ((RecordNotifyData)spoken.Data!).media_stream);
-            Assert.Equal("Huis alarm is geactiveerd, ik herhaal het huis alarm is geactiveerd", ((RecordNotifyData)spoken.Data!).tts_text);
+            Assert.Equal("Het alarm in huis gaat af. Ik herhaal: het alarm in huis gaat af.", ((RecordNotifyData)spoken.Data!).tts_text);
         }
 
         [Fact]
@@ -305,7 +323,7 @@ namespace NetDaemonTest.Modules
             // Assert
             var actions = DoorbellButtons();
             Assert.Equal(["AnswerCall", "URI"], actions.Select(x => x.action));
-            Assert.Equal("Open Camera", actions[1].title);
+            Assert.Equal("Camera", actions[1].title);
             Assert.Equal(VoordeurUrl, actions[1].uri);
         }
 
@@ -343,7 +361,7 @@ namespace NetDaemonTest.Modules
             Assert.Equal(nameof(NotifyTagEnum.Alarm), data.tag);
             Assert.Equal("true", data.sticky);
             Assert.Equal(["AlarmDisarm", "URI", "URI"], data.actions!.Select(x => x.action));
-            Assert.Equal(["Disarm", "Dashboard", "Frigate"], data.actions!.Select(x => x.title));
+            Assert.Equal(["Uitzetten", "Dashboard", "Frigate"], data.actions!.Select(x => x.title));
             Assert.Equal("/dashboard-alarm/alarm", data.actions![1].uri);
             Assert.Equal("https://frigate.example.com/", data.actions![2].uri);
         }
@@ -360,7 +378,7 @@ namespace NetDaemonTest.Modules
             // Assert
             var data = (RecordNotifyData)((NotifyMobileAppA53Parameters)Assert.Single(ServiceCalls()).Arguments[3]!).Data!;
             Assert.Null(data.image);
-            Assert.Equal(["Disarm", "Dashboard"], data.actions!.Select(x => x.title));
+            Assert.Equal(["Uitzetten", "Dashboard"], data.actions!.Select(x => x.title));
         }
 
         private List<RecordNotifyAction> DoorbellButtons()
@@ -419,21 +437,32 @@ namespace NetDaemonTest.Modules
         private NotifyMobileAppA53Parameters SingleNotification() =>
             (NotifyMobileAppA53Parameters)Assert.Single(ServiceCalls()).Arguments[3]!;
 
-        [Fact]
-        public void NotifyHouse_BothSpeakersAtFullVolumeBeforeSpeaking()
+        [Theory]
+        [InlineData(false, 40, 0.4)]
+        [InlineData(false, 100, 1)]
+        [InlineData(true, 40, 1)] // the alarm is always at full volume
+        public void NotifyHouse_BothSpeakersAtTheRightVolumeBeforeSpeaking(bool alarm, double setting, double volume)
         {
             // Arrange
             var sut = CreateNotify();
+            settingsProviderMock.Setup(x => x.Get(Settings.Speakers.VolumeSpokenMessages)).Returns(setting);
 
             // Act
-            sut.NotifyHouse("message");
+            if (alarm)
+            {
+                sut.NotifyHouseAlarm("message");
+            }
+            else
+            {
+                sut.NotifyHouse("message");
+            }
 
             // Assert
             var calls = ServiceCalls();
             Assert.Equal(["volume_set", "volume_set", "google_translate_say", "google_translate_say"], calls.Select(c => (string)c.Arguments[1]!));
             Assert.Equal([entities.MediaPlayer.Keuken.EntityId, entities.MediaPlayer.Woonkamer.EntityId],
                 calls.Take(2).Select(c => ((ServiceTarget)c.Arguments[2]!).EntityIds!.Single()));
-            Assert.All(calls.Take(2), c => Assert.Equal(1, ((MediaPlayerVolumeSetParameters)c.Arguments[3]!).VolumeLevel));
+            Assert.All(calls.Take(2), c => Assert.Equal(volume, ((MediaPlayerVolumeSetParameters)c.Arguments[3]!).VolumeLevel));
         }
 
         public static TheoryData<string, Action<Notify>> SilentNotifications() => new()
@@ -478,6 +507,38 @@ namespace NetDaemonTest.Modules
             Assert.Equal(channel, ((RecordNotifyData)notification.Data!).channel);
         }
 
+        public static TheoryData<string, Action<Notify>, string[]> KidsNotifications() => new()
+        {
+            { "Damon", x => x.NotifyGsmDamon("title", "message", NotifyPriorityEnum.low), ["mobile_app_mi_9t"] },
+            { "Caitlyn", x => x.NotifyGsmCaitlyn("title", "message", NotifyPriorityEnum.low), ["mobile_app_sm_cait"] },
+            { "Kids", x => x.NotifyGsmKids("title", "message", NotifyPriorityEnum.low), ["mobile_app_mi_9t", "mobile_app_sm_cait"] },
+        };
+
+        [Theory]
+        [MemberData(nameof(KidsNotifications), DisableDiscoveryEnumeration = true)]
+        public void NotifyGsmKids_OnlyToTheirPhonesWithoutButtons(string name, Action<Notify> send, string[] phones)
+        {
+            // Arrange
+            var sut = CreateNotify();
+
+            // Act
+            send(sut);
+
+            // Assert - checked as the JSON that Home Assistant receives
+            var calls = ServiceCalls();
+            Assert.True(phones.SequenceEqual(calls.Select(c => (string)c.Arguments[1]!)), name);
+            Assert.All(calls, c =>
+            {
+                Assert.Equal("notify", c.Arguments[0]);
+                var json = System.Text.Json.JsonSerializer.SerializeToElement(c.Arguments[3]);
+                Assert.Equal("title", json.GetProperty("title").GetString());
+                Assert.Equal("message", json.GetProperty("message").GetString());
+                var data = json.GetProperty("data");
+                Assert.Equal("silent", data.GetProperty("channel").GetString());
+                Assert.True(!data.TryGetProperty("actions", out var actions) || actions.ValueKind == System.Text.Json.JsonValueKind.Null);
+            });
+        }
+
         [Fact]
         public void NotifyGsmKenDeurbel_OwnChannelAndNoText()
         {
@@ -502,7 +563,7 @@ namespace NetDaemonTest.Modules
             sut.NotifyGsmAlarm();
 
             // Assert
-            Assert.Equal("Alarm triggered", ((NotifyMobileAppA53Parameters)ServiceCalls()[0].Arguments[3]!).Message);
+            Assert.Equal("Het alarm in huis gaat af", ((NotifyMobileAppA53Parameters)ServiceCalls()[0].Arguments[3]!).Message);
         }
     }
 }

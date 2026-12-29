@@ -132,10 +132,11 @@ public static class TestExtensions
 public static class TestDevices
 {
     /// <summary>NetDaemon's Device has only internal constructors; a test needs just its Id.</summary>
-    public static Device Create(string id)
+    public static Device Create(string id, params (string, string)[] identifiers)
     {
         var device = (Device)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Device));
         typeof(Device).GetProperty(nameof(Device.Id))!.SetValue(device, id);
+        typeof(Device).GetProperty(nameof(Device.Identifiers))!.SetValue(device, identifiers);
         return device;
     }
 }

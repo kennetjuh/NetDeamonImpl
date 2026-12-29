@@ -40,7 +40,7 @@ public class NotifyRecordTest
     public void RecordNotifyAction_UriDashboard_SetsActionToURI()
     {
         // Arrange
-        var notifyAction = new NotifyAction(NotifyActionEnum.UriDashboard, "Dashboard", "/lovelace-lampen/navigate");
+        var notifyAction = new NotifyAction(NotifyActionEnum.UriDashboard, "Dashboard", "/dashboard-homecontrol/home");
 
         // Act
         var record = new RecordNotifyAction(notifyAction);
@@ -48,7 +48,7 @@ public class NotifyRecordTest
         // Assert
         Assert.Equal("URI", record.action);
         Assert.Equal("Dashboard", record.title);
-        Assert.Equal("/lovelace-lampen/navigate", record.uri);
+        Assert.Equal("/dashboard-homecontrol/home", record.uri);
     }
 
 }

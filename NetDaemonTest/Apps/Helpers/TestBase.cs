@@ -11,7 +11,16 @@ public class TestBase
     public TestContext Context = new();
     private readonly ToggleDefaults _toggles = new();
 
-    public TestBase() => _toggles.Apply(SettingsProviderMock);
+    private readonly BrightnessDefaults _brightness = new();
+
+    public TestBase()
+    {
+        _toggles.Apply(SettingsProviderMock);
+        _brightness.Apply(SettingsProviderMock);
+    }
+
+    /// <summary>Changes a setting of the page Brightness, before or after the app starts.</summary>
+    protected void SetBrightness(NumberSetting setting, double value) => _brightness.Set(setting, value);
 
     /// <summary>Changes a behaviour toggle, before or after the app starts. Call it after ResetAllMocks.</summary>
     protected void SetToggle(ToggleSetting toggle, bool value) => _toggles.Set(toggle, value);
@@ -24,6 +33,7 @@ public class TestBase
     public Mock<ILuxBasedBrightness> LuxBasedBrightnessMock => Context.GetRequiredService<Mock<ILuxBasedBrightness>>();
     public Mock<INotify> NotifyMock => Context.GetRequiredService<Mock<INotify>>();
     public Mock<IHouseNotificationImageCreator> HouseNotificationImageCreatorMock => Context.GetRequiredService<Mock<IHouseNotificationImageCreator>>();
+    public WasteCalendarFake Waste => Context.GetRequiredService<WasteCalendarFake>();
     public Mock<ISettingsProvider> SettingsProviderMock => Context.GetRequiredService<Mock<ISettingsProvider>>();
     public Mock<IDayNightEvents> DayNightEventsMock => Context.GetRequiredService<Mock<IDayNightEvents>>();
     public Mock<IButtonEvents> DeconzButtonEventsMock => Context.GetRequiredService<Mock<IButtonEvents>>();
@@ -59,6 +69,7 @@ public class TestBase
         HouseNotificationImageCreatorMock.Reset();
         SettingsProviderMock.Reset();
         _toggles.Apply(SettingsProviderMock);
+        _brightness.Apply(SettingsProviderMock);
         DayNightEventsMock.Reset();
         DeconzButtonEventsMock.Reset();
         HouseStateEventsMock.Reset();

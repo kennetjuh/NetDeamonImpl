@@ -54,8 +54,8 @@ public class HouseFactsTest
 
     [Theory]
     [InlineData(2, "14:00")]
-    [InlineData(24, "Tue 12:00")]
-    [InlineData(-13, "Sun 23:00")]
+    [InlineData(24, "di 12:00")]
+    [InlineData(-13, "zo 23:00")]
     public void ScheduleTime_LocalTime_WeekdayOnlyOnAnotherDay(double hours, string expected)
     {
         var now = new DateTimeOffset(new DateTime(2026, 1, 5, 12, 0, 0, DateTimeKind.Local));

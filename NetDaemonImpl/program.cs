@@ -21,7 +21,7 @@ using System.Reflection;
 
 try
 {
-    Console.WriteLine("Starting v4.121");
+    Console.WriteLine("Starting v4.148");
     await Host.CreateDefaultBuilder(args)
         .UseNetDaemonAppSettings()
         .UseNetDaemonDefaultLogging()
@@ -48,6 +48,7 @@ try
             services.AddSingleton<INotify, Notify>();
             services.AddSingleton<IHouseNotificationImageCreator, HouseNotificationImageCreator>();
             services.AddSingleton<ISettingsProvider, SettingsProvider>();
+            services.AddSingleton<IWasteCalendar, WasteCalendar>();
             services.AddSingleton<IButtonEvents, ButtonEvents>();
             services.AddSingleton<IHouseStateEvents, HouseStateEvents>();
             services.AddSingleton<IDayNightEvents, DayNightEvents>();

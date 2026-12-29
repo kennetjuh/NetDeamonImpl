@@ -77,7 +77,7 @@ namespace NetDaemonImpl.apps
             switch (state)
             {
                 case AlarmStateEnum.Arming:
-                    phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.ArmDelay), () => Enter(AlarmStateEnum.Armed));
+                    phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.ArmedAfter), () => Enter(AlarmStateEnum.Armed));
                     break;
                 case AlarmStateEnum.Triggering:
                     StartTriggering();
@@ -146,7 +146,7 @@ namespace NetDaemonImpl.apps
         private void StartArming(bool fromButton)
         {
             StopFlashing();
-            sound.Disposable = Beeps(3, Ms(Settings.Alarm.ArmBeepPause));
+            sound.Disposable = Beeps(3, Ms(Settings.AlarmBeeps.PauseAtArming));
             var delay = fromButton ? ButtonFlashDelay : TimeSpan.Zero;
             // A house state turns the lights off anyway: turn them off after the flash, instead of
             // restoring a snapshot that may be taken while that change is still on its way.
@@ -158,7 +158,7 @@ namespace NetDaemonImpl.apps
             {
                 SaveLights();
             }
-            var steps = new CompositeDisposable(_scheduler.Schedule(delay + Ms(Settings.Alarm.ArmLightTime), () => StopFlashing()));
+            var steps = new CompositeDisposable(_scheduler.Schedule(delay + Ms(Settings.AlarmLights.RedTimeAtArming), () => StopFlashing()));
             if (delay == TimeSpan.Zero)
             {
                 RedOn();
@@ -168,7 +168,7 @@ namespace NetDaemonImpl.apps
                 steps.Add(_scheduler.Schedule(delay, RedOn));
             }
             flash.Disposable = steps;
-            phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.ArmDelay), () => Enter(AlarmStateEnum.Armed));
+            phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.ArmedAfter), () => Enter(AlarmStateEnum.Armed));
         }
 
         /// <summary>Starts Triggering while Armed. The reason is shown in the alarm notification.</summary>
@@ -184,7 +184,7 @@ namespace NetDaemonImpl.apps
 
         private void StartTriggering()
         {
-            sound.Disposable = Every(Ms(Settings.Alarm.TriggeringInterval), () => Beeps(1, TimeSpan.Zero));
+            sound.Disposable = Every(Ms(Settings.AlarmBeeps.BeepAndFlashInterval), () => Beeps(1, TimeSpan.Zero));
             StartFlashing();
             phaseTimer.Disposable = _scheduler.Schedule(Seconds(Settings.Alarm.TriggeringTime), () => Enter(AlarmStateEnum.Triggered));
         }
@@ -199,14 +199,14 @@ namespace NetDaemonImpl.apps
             }
             _entities.Select.SireneVolume.SelectOption("HIGH");
             _entities.Select.SireneState.SelectOption("light_voice");
-            notify.NotifyHouse("Alarm geactiveerd!");
+            notify.NotifyHouseAlarm("Alarm geactiveerd!");
             notify.NotifyGsmAlarm();
             SendAlarmNotification();
         }
 
         private async void SendAlarmNotification()
         {
-            var message = $"{reason} at {Clock()}";
+            var message = $"{reason} om {Clock()}";
             alarmNotificationSent = true;
             try
             {
@@ -220,7 +220,7 @@ namespace NetDaemonImpl.apps
             // Disarmed while the picture was made: Disarm already sent its own notification
             if (state == AlarmStateEnum.Triggered)
             {
-                notify.NotifyAlarm("Alarm triggered", message, alarmImage);
+                notify.NotifyAlarm("Alarm gaat af!", message, alarmImage);
             }
         }
 
@@ -229,18 +229,18 @@ namespace NetDaemonImpl.apps
             phaseTimer.Disposable = null;
             _entities.Select.SireneState.SelectOption("mute");
             StopFlashing();
-            sound.Disposable = Beeps(2, Ms(Settings.Alarm.DisarmBeepPause));
+            sound.Disposable = Beeps(2, Ms(Settings.AlarmBeeps.PauseAtDisarming));
             if (alarmNotificationSent)
             {
                 alarmNotificationSent = false;
-                notify.NotifyAlarm("Alarm disarmed", $"{reason}, disarmed at {Clock()}", alarmImage);
+                notify.NotifyAlarm("Alarm uitgezet", $"{reason}, uitgezet om {Clock()}", alarmImage);
             }
         }
 
         /// <summary>Beeps on the siren at low volume: on for the beep length, then the pause.</summary>
         private IDisposable Beeps(int count, TimeSpan pause)
         {
-            var beep = Ms(Settings.Alarm.BeepLength);
+            var beep = Ms(Settings.AlarmBeeps.Length);
             _entities.Select.SireneVolume.SelectOption("LOW");
             var steps = new CompositeDisposable();
             for (var i = 0; i < count; i++)
@@ -259,14 +259,14 @@ namespace NetDaemonImpl.apps
             return steps;
         }
 
-        /// <summary>Red for the first half of each triggering interval, until stopped. Saves the lights first.</summary>
+        /// <summary>Red for the first half of each beep and flash interval, until stopped. Saves the lights first.</summary>
         private void StartFlashing()
         {
             if (lightsAfter != LightsAfter.Restore)
             {
                 SaveLights();
             }
-            var interval = Ms(Settings.Alarm.TriggeringInterval);
+            var interval = Ms(Settings.AlarmBeeps.BeepAndFlashInterval);
             flash.Disposable = Every(interval, () =>
             {
                 RedOn();
@@ -297,8 +297,8 @@ namespace NetDaemonImpl.apps
         }
 
         private long RedBrightness() => (long)(Helper.GetDayNightState(_entities) == DayNightEnum.Night
-            ? _settingsProvider.Get(Settings.Alarm.BrightnessNight)
-            : _settingsProvider.Get(Settings.Alarm.BrightnessDay));
+            ? _settingsProvider.Get(Settings.AlarmLights.RedBrightnessNight)
+            : _settingsProvider.Get(Settings.AlarmLights.RedBrightnessDay));
 
         private void RedOn()
         {

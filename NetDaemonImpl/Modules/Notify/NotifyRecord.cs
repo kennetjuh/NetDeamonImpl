@@ -32,6 +32,7 @@ namespace NetDaemonImpl.Modules.Notify
         public string? channel { get; set; }
         public string? color { get; set; }
         public string? sticky { get; set; }
+        public string? persistent { get; set; }
         public string? image { get; set; }
         public string? tts_text { get; set; }
         public string? media_stream { get; set; }

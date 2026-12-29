@@ -32,7 +32,7 @@ public class DiscoApp : MyNetDaemonBaseApp
         //    _entities.Light.LightKeuken1,
         //];
 
-        _entities.InputBoolean.Discomode.StateChanges()
+        _entities.InputBoolean.DiscoMode.StateChanges()
             .Subscribe(x =>
             {
                 if (x?.New?.State == "on")

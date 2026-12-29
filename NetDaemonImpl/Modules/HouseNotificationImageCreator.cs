@@ -38,7 +38,7 @@ namespace NetDaemonImpl.Modules
 
         private readonly List<(byte[] Icon, string Label, Func<bool> Condition, bool Highlight)> statuses = [];
         private readonly List<Func<string?>> footers = [];
-        private readonly List<(ImageSide Side, byte[] Icon, Func<string?> Value, Func<string?>? Note, bool Live)> values = [];
+        private readonly List<(ImageSide Side, byte[] Icon, Func<string?> Value, Func<string?>? Note, bool Live, Func<byte[]?>? ValueIcon)> values = [];
 
         public HouseNotificationImageCreator([FromKeyedServices(SharedScheduler.Key)] IScheduler scheduler)
         {
@@ -53,9 +53,16 @@ namespace NetDaemonImpl.Modules
 
         public string GetImagePath() => $"/local/{imageName}?t={scheduler.Now.ToUnixTimeSeconds()}";
 
+        public void Clear()
+        {
+            statuses.Clear();
+            values.Clear();
+            footers.Clear();
+        }
+
         public void Status(byte[] icon, string label, Func<bool> condition, bool highlight = false) => statuses.Add((icon, label, condition, highlight));
 
-        public void Value(ImageSide side, byte[] icon, Func<string?> value, Func<string?>? note = null, bool live = false) => values.Add((side, icon, value, note, live));
+        public void Value(ImageSide side, byte[] icon, Func<string?> value, Func<string?>? note = null, bool live = false, Func<byte[]?>? valueIcon = null) => values.Add((side, icon, value, note, live, valueIcon));
 
         public void Footer(Func<string?> text) => footers.Add(text);
 
@@ -101,14 +108,14 @@ namespace NetDaemonImpl.Modules
         private void AddColumn(List<ImageItem> items, SKFont font, ImageSide side)
         {
             var rows = values.Where(v => v.Side == side)
-                .Select(v => (v.Icon, Value: v.Value() ?? Dash, Note: v.Note?.Invoke() ?? "", Alpha: v.Live ? Bright : Dim))
+                .Select(v => (v.Icon, Value: v.Value() ?? Dash, Note: v.Note?.Invoke() ?? "", Alpha: v.Live ? Bright : Dim, ValueIcon: v.ValueIcon?.Invoke()))
                 .ToList();
             if (rows.Count == 0)
             {
                 return;
             }
 
-            var valueWidth = rows.Max(r => font.MeasureText(r.Value));
+            var valueWidth = rows.Max(r => r.ValueIcon is null ? font.MeasureText(r.Value) : RowIcon);
             var noteWidth = rows.Max(r => r.Note.Length > 0 ? RowNoteGap + font.MeasureText(r.Note) : 0);
             var left = side == ImageSide.Left ? Margin : Width - Margin - RightInset - (RowIcon + RowIconGap + valueWidth + noteWidth);
             var valueRight = left + RowIcon + RowIconGap + valueWidth;
@@ -118,7 +125,9 @@ namespace NetDaemonImpl.Modules
             {
                 var baseline = top + RowIcon / 2 + RowText * 0.36f;
                 items.Add(new ImageItem(ImageItemKind.Icon, SKRect.Create(left, top, RowIcon, RowIcon), Icon: row.Icon, Alpha: row.Alpha));
-                items.Add(new ImageItem(ImageItemKind.Text, SKRect.Create(valueRight, baseline, 0, 0), row.Value, TextSize: RowText, Alpha: row.Alpha, AlignRight: true));
+                items.Add(row.ValueIcon is { } valueIcon
+                    ? new ImageItem(ImageItemKind.Icon, SKRect.Create(valueRight - RowIcon, top, RowIcon, RowIcon), Icon: valueIcon, Alpha: row.Alpha)
+                    : new ImageItem(ImageItemKind.Text, SKRect.Create(valueRight, baseline, 0, 0), row.Value, TextSize: RowText, Alpha: row.Alpha, AlignRight: true));
                 if (row.Note.Length > 0)
                 {
                     items.Add(new ImageItem(ImageItemKind.Text, SKRect.Create(valueRight + RowNoteGap, baseline, 0, 0), row.Note, TextSize: RowText, Alpha: row.Alpha));

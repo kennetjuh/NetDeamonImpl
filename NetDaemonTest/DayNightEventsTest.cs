@@ -23,7 +23,7 @@ public class DayNightEventsTest
     private readonly DayNightEvents _dayNightEvents;
 
     private static readonly HouseStateEvent DummyHouseStateEvent =
-        new(HouseStateEnum.Awake, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue));
+        new(HouseStateEnum.Home, new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, DateTime.MinValue));
 
     public DayNightEventsTest()
     {
@@ -44,7 +44,7 @@ public class DayNightEventsTest
 
     /// <summary>Sets the current Day night state without a state change event, as it is at start.</summary>
     private void SetDayNight(string state) =>
-        _haMock.Object._entityStates[_entities.InputSelect.DayNight.EntityId] = new EntityState { State = state };
+        _haMock.Object._entityStates[_entities.InputSelect.DayOrNight.EntityId] = new EntityState { State = state };
 
     private void SetSunState(double elevation, bool rising)
     {
@@ -157,7 +157,7 @@ public class DayNightEventsTest
         Assert.Null(received);
 
         // Act - raise the night lux setting in Home Assistant
-        _haMock.TriggerStateChange(Settings.DayNight.NightLux.EntityId, new EntityState { State = "60.0" });
+        _haMock.TriggerStateChange(Settings.DayAndNight.NightLightBelow.EntityId, new EntityState { State = "60.0" });
 
         // Assert
         Assert.NotNull(received);
@@ -176,7 +176,7 @@ public class DayNightEventsTest
         Assert.Null(received);
 
         // Act
-        _haMock.TriggerStateChange(Settings.DayNight.DayElevation.EntityId, new EntityState { State = "-8" });
+        _haMock.TriggerStateChange(Settings.DayAndNight.DaySunAbove.EntityId, new EntityState { State = "-8" });
 
         // Assert
         Assert.NotNull(received);
@@ -199,7 +199,7 @@ public class DayNightEventsTest
         _houseStateSubject.OnNext(DummyHouseStateEvent);
 
         // Assert
-        VerifyStored("select_option", _entities.InputSelect.DayNight, d => d is InputSelectSelectOptionParameters { Option: "Night" });
+        VerifyStored("select_option", _entities.InputSelect.DayOrNight, d => d is InputSelectSelectOptionParameters { Option: "Night" });
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class DayNightEventsTest
         _houseStateSubject.OnNext(DummyHouseStateEvent);
 
         // Assert
-        VerifyStored("select_option", _entities.InputSelect.DayNight, d => d is InputSelectSelectOptionParameters { Option: "Day" });
+        VerifyStored("select_option", _entities.InputSelect.DayOrNight, d => d is InputSelectSelectOptionParameters { Option: "Day" });
     }
 
     [Theory]
@@ -275,7 +275,7 @@ public class DayNightEventsTest
         _dayNightEvents.DayNightEvent.Subscribe(e => received = e);
 
         // Act - the owner picks another value in the dropdown
-        _haMock.TriggerStateChange(_entities.InputSelect.DayNight, to);
+        _haMock.TriggerStateChange(_entities.InputSelect.DayOrNight, to);
 
         // Assert
         Assert.NotNull(received);
@@ -294,7 +294,7 @@ public class DayNightEventsTest
         _houseStateSubject.OnNext(DummyHouseStateEvent);
 
         // Act - Home Assistant reports the value NetDaemon just stored
-        _haMock.TriggerStateChange(_entities.InputSelect.DayNight, "Night");
+        _haMock.TriggerStateChange(_entities.InputSelect.DayOrNight, "Night");
 
         // Assert
         Assert.Equal([DayNightEnum.Night], received);
@@ -310,9 +310,9 @@ public class DayNightEventsTest
         SetDayNight("Day");
 
         // Act
-        _haMock.TriggerStateChange(_entities.InputSelect.DayNight, "Night");
-        _haMock.TriggerStateChange(_entities.InputSelect.DayNight, "Day");
-        _haMock.TriggerStateChange(_entities.InputSelect.DayNight, "Night");
+        _haMock.TriggerStateChange(_entities.InputSelect.DayOrNight, "Night");
+        _haMock.TriggerStateChange(_entities.InputSelect.DayOrNight, "Day");
+        _haMock.TriggerStateChange(_entities.InputSelect.DayOrNight, "Night");
 
         // Assert
         Assert.Equal([DayNightEnum.Night, DayNightEnum.Day, DayNightEnum.Night], received);
@@ -328,7 +328,7 @@ public class DayNightEventsTest
         SetDayNight("Day");
 
         // Act
-        _haMock.TriggerStateChange(_entities.InputSelect.DayNight, "unavailable");
+        _haMock.TriggerStateChange(_entities.InputSelect.DayOrNight, "unavailable");
 
         // Assert
         Assert.Null(received);
@@ -347,7 +347,7 @@ public class DayNightEventsTest
             Mock.Of<IHouseStateEvents>(x => x.Event == _houseStateSubject), new NetDaemonImpl.Modules.SettingsProvider(_haMock.Object));
 
         // Assert
-        VerifyStored("select_option", _entities.InputSelect.DayNight, d => d is InputSelectSelectOptionParameters { Option: "Night" });
+        VerifyStored("select_option", _entities.InputSelect.DayOrNight, d => d is InputSelectSelectOptionParameters { Option: "Night" });
     }
 
     [Theory]
@@ -359,8 +359,8 @@ public class DayNightEventsTest
     {
         // Arrange - one value exactly at its setting, the other well past it
         var day = current == "Day";
-        var elevation = day ? Settings.DayNight.NightElevation.Default : Settings.DayNight.DayElevation.Default;
-        var lux = day ? Settings.DayNight.NightLux.Default : Settings.DayNight.DayLux.Default;
+        var elevation = day ? Settings.DayAndNight.NightSunBelow.Default : Settings.DayAndNight.DaySunAbove.Default;
+        var lux = day ? Settings.DayAndNight.NightLightBelow.Default : Settings.DayAndNight.DayLightAbove.Default;
         var past = day ? -1 : 1;
         DayNightEvent? received = null;
         _dayNightEvents.DayNightEvent.Subscribe(e => received = e);

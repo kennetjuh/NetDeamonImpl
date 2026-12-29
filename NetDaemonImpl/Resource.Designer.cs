@@ -163,16 +163,6 @@ namespace NetDaemonImpl {
         /// <summary>
         ///   Looks up a localized resource of type System.Byte[].
         /// </summary>
-        internal static byte[] Awake {
-            get {
-                object obj = ResourceManager.GetObject("Awake", resourceCulture);
-                return ((byte[])(obj));
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized resource of type System.Byte[].
-        /// </summary>
         internal static byte[] Away {
             get {
                 object obj = ResourceManager.GetObject("Away", resourceCulture);
@@ -326,6 +316,36 @@ namespace NetDaemonImpl {
         internal static byte[] TempVeranda {
             get {
                 object obj = ResourceManager.GetObject("TempVeranda", resourceCulture);
+                return ((byte[])(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Byte[].
+        /// </summary>
+        internal static byte[] Waste {
+            get {
+                object obj = ResourceManager.GetObject("Waste", resourceCulture);
+                return ((byte[])(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Byte[].
+        /// </summary>
+        internal static byte[] Paper {
+            get {
+                object obj = ResourceManager.GetObject("Paper", resourceCulture);
+                return ((byte[])(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Byte[].
+        /// </summary>
+        internal static byte[] Truck {
+            get {
+                object obj = ResourceManager.GetObject("Truck", resourceCulture);
                 return ((byte[])(obj));
             }
         }

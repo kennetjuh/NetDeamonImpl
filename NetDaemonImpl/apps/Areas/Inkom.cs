@@ -10,9 +10,6 @@ public class Inkom : AreaBase
 {
     private readonly LightEntity light;
 
-    private const double minBrightness = 20;
-    private const double maxBrightness = 255;
-
     public Inkom(IHaContext haContext, IScheduler scheduler, ILogger<Inkom> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
@@ -28,7 +25,7 @@ public class Inkom : AreaBase
     {
         DefaultMotionManualButton([light]);
 
-        lightControl.ButtonDefaultLuxBased(buttonEvent.Event, light, minBrightness, maxBrightness);
+        ButtonByDaylight(buttonEvent, light, Settings.BrightnessByDaylight.InkomDark, Settings.BrightnessByDaylight.InkomBright);
     }
 
     public override void MotionCleared(string entityId)
@@ -38,6 +35,6 @@ public class Inkom : AreaBase
 
     public override void MotionDetected(string entityId)
     {
-        DefaultMotionDetected([light], Settings.Motion.BrightnessInkom);
+        DefaultMotionDetected([light], Settings.BrightnessFixed.MotionInkom);
     }
 }

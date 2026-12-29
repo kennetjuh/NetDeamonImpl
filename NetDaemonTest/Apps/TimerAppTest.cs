@@ -1,6 +1,7 @@
 using Moq;
 using NetDaemon.HassModel.Entities;
 using NetDaemonImpl.apps;
+using NetDaemonInterface;
 using NetDaemonTest.Apps.Helpers;
 using System.Linq;
 using System.Text.Json;
@@ -30,7 +31,7 @@ public class TimerAppTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new EntityState() { State = "Awake" });
+        HaMock.TriggerStateChange(Entities.InputText.Housestate.EntityId, new EntityState() { State = "Home" });
         Scheduler.AdvanceTo(DateTime.Now.Date.AddHours(20).AddMinutes(59).ToUniversalTime().Ticks);
 
         // Act
@@ -93,14 +94,17 @@ public class TimerAppTest : TestBase
         HaMock.Verify(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
     }
 
-    [Fact]
-    public void TimerApp_SpeakersIdle10Seconds_VolumeBackTo70()
+    [Theory]
+    [InlineData(70, 0.7)]
+    [InlineData(35, 0.35)]
+    public void TimerApp_SpeakersIdle10Seconds_VolumeOfTheSetting(double setting, double volume)
     {
         // Arrange
         ResetAllMocks();
+        SettingsProviderMock.Setup(x => x.Get(Settings.Speakers.VolumeAfterPlaying)).Returns(setting);
         HaMock.Setup(x => x.CallService("media_player", "volume_set",
             It.Is<ServiceTarget>(t => t.EntityIds!.Single() == Entities.MediaPlayer.Speakers.EntityId),
-            It.Is<MediaPlayerVolumeSetParameters>(p => p.VolumeLevel == 0.7)));
+            It.Is<MediaPlayerVolumeSetParameters>(p => p.VolumeLevel == volume)));
         var sut = Context.GetApp<TimerApp>();
 
         // Act
@@ -128,44 +132,78 @@ public class TimerAppTest : TestBase
         HaMock.Verify(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
     }
 
-    [Fact]
-    public void TimerApp_MotionOn2Seconds_ResetsOccupancyOfThatSensor()
-    {
-        // Arrange
-        ResetAllMocks();
-        HaMock.Setup(x => x.CallService("zha", "set_zigbee_cluster_attribute", null,
-            It.Is<ZhaSetZigbeeClusterAttributeParameters>(p => p.Ieee == "00:15:8D:00:06:5A:27:10" && p.ClusterId == 1280 && p.Attribute == 2)));
-        var sut = Context.GetApp<TimerApp>();
+    private void SetDevice(string sensor, params (string, string)[] identifiers) =>
+        HaMock.Object.Registrations[sensor] = new EntityRegistration { Id = sensor, Device = TestDevices.Create(sensor, identifiers) };
 
-        // Act
-        HaMock.TriggerStateChange(Entities.BinarySensor.MotionKeuken, "on");
-        Scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
-        HaMock.Verify(x => x.CallService("zha", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Never);
-        Scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
-
-        // Assert
-        HaMock.Verify(x => x.CallService("zha", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), Times.Once);
-        VerifyAllMocks();
-    }
+    private void VerifyZhaCalls(Times times) =>
+        HaMock.Verify(x => x.CallService("zha", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()), times);
 
     [Theory]
-    [InlineData("binary_sensor.motion_inkom", "00:15:8D:00:06:59:D5:E9")]
-    [InlineData("binary_sensor.motion_eetkamer", "00:15:8D:00:01:DA:49:DE")]
-    [InlineData("binary_sensor.motion_veranda", "00:15:8D:00:01:AB:FD:C6")]
-    public void TimerApp_MotionOn2Seconds_WritesZeroToTheOccupancyOfThatSensor(string sensor, string ieee)
+    [InlineData("binary_sensor.motion_inkom")]
+    [InlineData("binary_sensor.motion_keuken")]
+    [InlineData("binary_sensor.motion_eetkamer")]
+    [InlineData("binary_sensor.motion_veranda")]
+    public void TimerApp_MotionOn2Seconds_ResetsTheOccupancyAtTheAddressOfTheDevice(string sensor)
     {
-        // Arrange
+        // Arrange - a device can also have an identifier of another integration, in any order
         ResetAllMocks();
         HaMock.Setup(x => x.CallService("zha", "set_zigbee_cluster_attribute", null, It.IsAny<object>()));
-        Assert.Contains(sensor, new[] { Entities.BinarySensor.MotionInkom.EntityId, Entities.BinarySensor.MotionEetkamer.EntityId, Entities.BinarySensor.MotionVeranda.EntityId });
+        SetDevice(sensor, ("deconz", "other"), ("zha", "00:11"));
         var sut = Context.GetApp<TimerApp>();
 
         // Act
         HaMock.Object.TriggerStateChange(sensor, "on");
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(2).Ticks - 1);
+        VerifyZhaCalls(Times.Never());
+        Scheduler.AdvanceBy(1);
+
+        // Assert
+        VerifyZhaCalls(Times.Once());
+        HaMock.Verify(x => x.CallService("zha", "set_zigbee_cluster_attribute", null,
+            It.Is<ZhaSetZigbeeClusterAttributeParameters>(p => p.Ieee == "00:11" && p.EndpointId == 1 && p.ClusterId == 1280
+                && (string?)p.ClusterType == "in" && p.Attribute == 2 && (string?)p.Value == "0")), Times.Once);
+    }
+
+    [Fact]
+    public void TimerApp_SensorReplacedWhileRunning_UsesTheNewAddress()
+    {
+        // Arrange
+        ResetAllMocks();
+        HaMock.Setup(x => x.CallService("zha", "set_zigbee_cluster_attribute", null, It.IsAny<object>()));
+        var sensor = Entities.BinarySensor.MotionKeuken.EntityId;
+        SetDevice(sensor, ("zha", "00:11"));
+        var sut = Context.GetApp<TimerApp>();
+
+        // Act
+        SetDevice(sensor, ("zha", "00:22"));
+        HaMock.Object.TriggerStateChange(sensor, "on");
         Scheduler.AdvanceBy(TimeSpan.FromSeconds(2).Ticks);
 
         // Assert
+        VerifyZhaCalls(Times.Once());
         HaMock.Verify(x => x.CallService("zha", "set_zigbee_cluster_attribute", null,
-            It.Is<ZhaSetZigbeeClusterAttributeParameters>(p => p.Ieee == ieee && (string?)p.ClusterType == "in" && (string?)p.Value == "0")), Times.Once);
+            It.Is<ZhaSetZigbeeClusterAttributeParameters>(p => p.Ieee == "00:22")), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)] // no device at all
+    [InlineData(true)] // a device of another integration
+    public void TimerApp_SensorWithoutZhaDevice_NothingSent(bool otherDevice)
+    {
+        // Arrange - strict mock: any service call fails the test
+        ResetAllMocks();
+        var sensor = Entities.BinarySensor.MotionKeuken.EntityId;
+        if (otherDevice)
+        {
+            SetDevice(sensor, ("deconz", "other"));
+        }
+        var sut = Context.GetApp<TimerApp>();
+
+        // Act
+        HaMock.Object.TriggerStateChange(sensor, "on");
+        Scheduler.AdvanceBy(TimeSpan.FromSeconds(5).Ticks);
+
+        // Assert
+        VerifyZhaCalls(Times.Never());
     }
 }

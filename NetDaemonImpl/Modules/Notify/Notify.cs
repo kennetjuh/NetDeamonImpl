@@ -9,27 +9,37 @@ namespace NetDaemonImpl.Modules.Notify;
 
 public class Notify : INotify
 {
+    // Names that Home Assistant gave the phones when the app was registered; a new phone gets a new name
+    private const string GsmDamon = "mobile_app_mi_9t";
+    private const string GsmCaitlyn = "mobile_app_sm_cait";
+
     private readonly IHaContext HaContext;
     private readonly Entities Entities;
     private readonly Services Services;
+    private readonly ISettingsProvider settingsProvider;
 
     private readonly NotifyActions notifyActions;
     private readonly System.Reactive.Subjects.Subject<NotifyActionEnum> actionPressed = new();
 
     public IObservable<NotifyActionEnum> ActionPressed => actionPressed;
 
-    public Notify([FromKeyedServices(SharedHaContext.Key)] IHaContext haContext, IThinginoClient thinginoClient, IOptions<ThinginoSettings> options, IOptions<FrigateSettings> frigateOptions)
+    public Notify([FromKeyedServices(SharedHaContext.Key)] IHaContext haContext, IThinginoClient thinginoClient, IOptions<ThinginoSettings> options, IOptions<FrigateSettings> frigateOptions, ISettingsProvider settingsProvider)
     {
         HaContext = haContext;
         Entities = new Entities(HaContext);
         Services = new Services(HaContext);
+        this.settingsProvider = settingsProvider;
         notifyActions = new NotifyActions(HaContext, this, thinginoClient, options, frigateOptions);        
     }
 
-    public void NotifyHouse(string message)
+    public void NotifyHouse(string message) => Speak(message, settingsProvider.Get(Settings.Speakers.VolumeSpokenMessages) / 100);
+
+    public void NotifyHouseAlarm(string message) => Speak(message, 1);
+
+    private void Speak(string message, double volume)
     {
-        Entities.MediaPlayer.Keuken.VolumeSet(1);
-        Entities.MediaPlayer.Woonkamer.VolumeSet(1);
+        Entities.MediaPlayer.Keuken.VolumeSet(volume);
+        Entities.MediaPlayer.Woonkamer.VolumeSet(volume);
         Services.Tts.GoogleTranslateSay(new() { EntityId = Entities.MediaPlayer.Keuken.EntityId, Message = message });
         Services.Tts.GoogleTranslateSay(new() { EntityId = Entities.MediaPlayer.Woonkamer.EntityId, Message = message });
     }
@@ -45,10 +55,33 @@ public class Notify : INotify
         Services.Notify.MobileAppA53(new() { Title = title, Message = message, Data = data });
     }
 
+    public void NotifyGsmDamon(string title, string message, NotifyPriorityEnum priority) => NotifyGsmKid(GsmDamon, title, message, priority);
+
+    public void NotifyGsmCaitlyn(string title, string message, NotifyPriorityEnum priority) => NotifyGsmKid(GsmCaitlyn, title, message, priority);
+
+    public void NotifyGsmKids(string title, string message, NotifyPriorityEnum priority)
+    {
+        NotifyGsmDamon(title, message, priority);
+        NotifyGsmCaitlyn(title, message, priority);
+    }
+
+    private void NotifyGsmKid(string service, string title, string message, NotifyPriorityEnum priority)
+    {
+        // By name, so one method serves both phones
+        HaContext.CallService("notify", service, null, new { title, message, data = ConstructData(priority: priority) });
+    }
+
     public void NotifyGsmKenChoices(string title, string message, NotifyTagEnum tag, IReadOnlyList<(NotifyActionEnum Action, string Text)> choices)
     {
         var data = ConstructData(null, false, null, NotifyPriorityEnum.high, null, tag);
         data.actions = choices.Select(x => new RecordNotifyAction(new NotifyAction(x.Action, x.Text))).ToList();
+        Services.Notify.MobileAppA53(new() { Title = title, Message = message, Data = data });
+    }
+
+    public void NotifyGsmKenPersistent(string title, string message, NotifyTagEnum tag, List<NotifyActionEnum> actions)
+    {
+        var data = ConstructData(null, false, null, NotifyPriorityEnum.high, null, tag, actions);
+        data.persistent = "true";
         Services.Notify.MobileAppA53(new() { Title = title, Message = message, Data = data });
     }
 
@@ -68,8 +101,9 @@ public class Notify : INotify
 
     public void NotifyGsmAlarm()
     {
-        var message = "Huis alarm is geactiveerd, ik herhaal het huis alarm is geactiveerd";
-        NotifyGsmKen("Alarm triggered", "Alarm triggered", NotifyPriorityEnum.high);
+        var message = "Het alarm in huis gaat af. Ik herhaal: het alarm in huis gaat af.";
+        // Sent at once; the notification with the picture has the same tag and replaces it
+        NotifyGsmKen("Alarm gaat af!", "Het alarm in huis gaat af", NotifyPriorityEnum.high, NotifyTagEnum.Alarm);
         NotifyGsmKenTTS(message);
     }
 

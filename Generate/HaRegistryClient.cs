@@ -65,10 +65,10 @@ public static class HaRegistryClient
             .ToList();
     }
 
-    public static async Task<IReadOnlySet<string>> ReadStateEntityIdsAsync(HaConnection ha)
+    public static async Task<IReadOnlyDictionary<string, string>> ReadStatesAsync(HaConnection ha)
     {
         var states = await ha.CommandAsync("get_states");
-        return states.EnumerateArray().Select(s => s.GetProperty("entity_id").GetString()!).ToHashSet();
+        return states.EnumerateArray().ToDictionary(s => s.GetProperty("entity_id").GetString()!, s => s.GetProperty("state").GetString()!);
     }
 
     private static string? StringOrNull(JsonElement element, string property) =>

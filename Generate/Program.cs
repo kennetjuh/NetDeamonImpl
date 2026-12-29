@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using NetDaemonInterface;
 
 namespace Generate;
@@ -10,7 +10,7 @@ namespace Generate;
 /// Generates everything that links the code to Home Assistant, in one go:
 /// 1. HomeAssistantGenerated.cs (entities and services) with nd-codegen.
 /// 2. ButtonsGenerated.cs (areas with buttons) from the area and device registries.
-/// 3. The helpers and the settings dashboard for the settings in Settings.cs (this step changes Home Assistant).
+/// 3. The helpers for the settings in Settings.cs (this step changes Home Assistant).
 /// Run in the repository root: dotnet run --project Generate
 /// </summary>
 [ExcludeFromCodeCoverage]
@@ -55,14 +55,12 @@ internal static class Program
         }
     }
 
-    private const string SettingsDashboard = "lovelace-alarm";
-    private const string SettingsViewPath = "settings";
-
     private static async Task SyncSettingsAsync(HaConnection ha)
     {
-        var sections = SettingCatalog.Sections;
+        var settings = SettingCatalog.All;
         var registry = await HaRegistryClient.ReadEntitiesAsync(ha);
-        var (commands, problems) = SettingsSync.HelperCommands(sections, registry, await HaRegistryClient.ReadStateEntityIdsAsync(ha));
+        var states = await HaRegistryClient.ReadStatesAsync(ha);
+        var (commands, problems) = SettingsSync.HelperCommands(settings, registry, states.Keys.ToHashSet());
         foreach (var problem in problems)
         {
             Console.WriteLine($"WARNING: {problem}");
@@ -76,29 +74,28 @@ internal static class Program
         var labelId = await EnsureLabelAsync(ha);
         registry = await HaRegistryClient.ReadEntitiesAsync(ha);
         var created = commands.Where(c => c.Type.EndsWith("/create", StringComparison.Ordinal)).Select(c => (string)c.Data["name"]!).ToHashSet();
-        foreach (var setting in SettingsSync.All(sections).Where(s => created.Contains(s.Name) && registry.Any(e => e.EntityId == s.EntityId)))
+        foreach (var setting in settings.Where(s => created.Contains(s.Name) && registry.Any(e => e.EntityId == s.EntityId)))
         {
-            Console.WriteLine($"   Default value for {setting.EntityId}");
-            await ha.CommandAsync("call_service", SettingsSync.SetDefaultServiceCall(setting));
+            if (SettingsSync.SetDefaultServiceCall(setting) is { } serviceCall)
+            {
+                Console.WriteLine($"   Default value for {setting.EntityId}");
+                await ha.CommandAsync("call_service", serviceCall);
+            }
         }
-        foreach (var update in SettingsSync.LabelUpdates(sections, registry, labelId))
+        foreach (var update in SettingsSync.LabelUpdates(settings, registry, labelId))
         {
             Console.WriteLine($"   Label {update.EntityId}");
             await ha.CommandAsync("config/entity_registry/update", new Dictionary<string, object?> { ["entity_id"] = update.EntityId, ["labels"] = update.Labels });
         }
-        foreach (var missing in SettingsSync.Missing(sections, registry))
+        foreach (var missing in SettingsSync.Missing(settings, registry))
         {
             Console.WriteLine($"WARNING: {missing} still does not exist. Check the name of the helper in Home Assistant.");
         }
-        foreach (var orphan in SettingsSync.Orphans(sections, registry, labelId))
+        foreach (var orphan in SettingsSync.Orphans(settings, registry, labelId))
         {
             Console.WriteLine($"WARNING: {orphan} has label {SettingsSync.LabelName} but is not in Settings.cs. Remove the helper in Home Assistant if it is no longer needed.");
         }
-
-        var config = JsonNode.Parse((await ha.CommandAsync("lovelace/config", new Dictionary<string, object?> { ["url_path"] = SettingsDashboard })).GetRawText())!.AsObject();
-        SettingsSync.MergeSettingsViews(config, SettingsDashboard, SettingsViewPath, "Settings", sections);
-        await ha.CommandAsync("lovelace/config/save", new Dictionary<string, object?> { ["url_path"] = SettingsDashboard, ["config"] = config });
-        Console.WriteLine($"   Dashboard {SettingsDashboard}/{SettingsViewPath}: {sections.Count} sections");
+        Console.WriteLine($"   {settings.Count} settings");
     }
 
     private static async Task<string> EnsureLabelAsync(HaConnection ha)

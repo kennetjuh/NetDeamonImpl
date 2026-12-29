@@ -91,10 +91,10 @@ public class EntityExtensionsTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputBoolean.BeddenAlarmKids, "on");
+        haMock.TriggerStateChange(entities.InputBoolean.KidsBedReminderSpokenInTheHouse, "on");
 
         // Act & Assert
-        Assert.True(entities.InputBoolean.BeddenAlarmKids.IsOn());
+        Assert.True(entities.InputBoolean.KidsBedReminderSpokenInTheHouse.IsOn());
     }
 
     [Fact]
@@ -104,10 +104,10 @@ public class EntityExtensionsTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputBoolean.BeddenAlarmKids, "off");
+        haMock.TriggerStateChange(entities.InputBoolean.KidsBedReminderSpokenInTheHouse, "off");
 
         // Act & Assert
-        Assert.True(entities.InputBoolean.BeddenAlarmKids.IsOff());
+        Assert.True(entities.InputBoolean.KidsBedReminderSpokenInTheHouse.IsOff());
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class EntityExtensionsTest
         var entities = new Entities(haMock.Object);
 
         // Act & Assert (state is null by default)
-        Assert.False(entities.InputBoolean.BeddenAlarmKids.IsOn());
+        Assert.False(entities.InputBoolean.KidsBedReminderSpokenInTheHouse.IsOn());
     }
 
     [Fact]

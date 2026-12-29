@@ -79,9 +79,9 @@ public class HouseAppTest : TestBase
         }
     }
 
-    private void SetupAwake()
+    private void SetupHome()
     {
-        SetupSetHouseState(HouseStateEnum.Awake);
+        SetupSetHouseState(HouseStateEnum.Home);
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(false);
         HaMock.Setup(x => x.CallService("switch", "turn_on", It.IsAny<ServiceTarget>(), null));
         HaMock.Setup(x => x.CallService("switch", "turn_off", It.IsAny<ServiceTarget>(), null));
@@ -111,7 +111,7 @@ public class HouseAppTest : TestBase
         // Arrange
         ResetAllMocks();
         SetupObservables();
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState() { State = "Night" });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Night" });
         // Night state → SetLight(WandlampVoordeur, 1)
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 1)).Returns(false);
@@ -192,7 +192,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_Awake_VerifyCalls()
+    public void HouseApp_HouseState_Home_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -202,14 +202,14 @@ public class HouseAppTest : TestBase
 
         var app = Context.GetApp<HouseApp>();
 
-        // Awake calls AwayAction (SetLight 0) + Awake-specific lights + TurnOn/TurnOff switches
-        SetupAwake();
+        // Home calls AwayAction (SetLight 0) + Home-specific lights + TurnOn/TurnOff switches
+        SetupHome();
 
         // Act
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
             new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
 
-        // Assert - Awake lights replace the off action of AwayAction
+        // Assert - Home lights replace the off action of AwayAction
         VerifyAllMocks();
         VerifySetLight(Entities.Light.LightKeukenEiland, 50, Times.Once());
         VerifySetLight(Entities.Light.LightKeukenEiland, 0, Times.Never());
@@ -223,7 +223,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_AwakeFromInkom_FirstPress_InkomLightOn()
+    public void HouseApp_HouseState_HomeFromInkom_FirstPress_InkomLightOn()
     {
         // Arrange
         ResetAllMocks();
@@ -231,10 +231,10 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
         var app = Context.GetApp<HouseApp>();
-        SetupAwake();
+        SetupHome();
 
         // Act - previous press of the inkom button was long ago
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
             new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, Scheduler.Now.UtcDateTime.AddSeconds(-3))));
 
         // Assert
@@ -243,7 +243,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_AwakeFromInkom_SecondPressWithin2Seconds_InkomLightOff()
+    public void HouseApp_HouseState_HomeFromInkom_SecondPressWithin2Seconds_InkomLightOff()
     {
         // Arrange
         ResetAllMocks();
@@ -251,10 +251,10 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
         var app = Context.GetApp<HouseApp>();
-        SetupAwake();
+        SetupHome();
 
         // Act - pressed again within 2 seconds
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
             new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, Scheduler.Now.UtcDateTime.AddSeconds(-1))));
 
         // Assert
@@ -389,7 +389,7 @@ public class HouseAppTest : TestBase
         // Act
         CreateHouseAppAndPress(new ButtonEvent(ButtonAreas.Woonkamer.Bank, ButtonEventType.Single, DateTime.MinValue));
 
-        // Assert - every light outside the living room goes off, only the Eiland light is on like in Awake
+        // Assert - every light outside the living room goes off, only the Eiland light is on like in Home
         LightEntity[] off =
         [
             Entities.Light.LightKeuken, Entities.Light.Eetkamer,
@@ -433,16 +433,16 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_Awake_ChristmasPlugsOn()
+    public void HouseApp_Home_ChristmasPlugsOn()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
-        SetupAwake();
+        SetupHome();
         var app = Context.GetApp<HouseApp>();
 
         // Act
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
             new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
 
         // Assert
@@ -454,16 +454,16 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_AwakeFromInkom_SecondPressAfterExactly2Seconds_InkomLightOff()
+    public void HouseApp_HomeFromInkom_SecondPressAfterExactly2Seconds_InkomLightOff()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
-        SetupAwake();
+        SetupHome();
         var app = Context.GetApp<HouseApp>();
 
         // Act
-        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Awake,
+        houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
             new ButtonEvent(ButtonAreas.House.Inkom, ButtonEventType.Single, Scheduler.Now.UtcDateTime.AddSeconds(-2))));
 
         // Assert
@@ -471,21 +471,11 @@ public class HouseAppTest : TestBase
         VerifySetLight(Entities.Light.Inkom, 10, Times.Never());
     }
 
-    private SwitchEntity[] ChristmasPlugs => [Entities.Switch.Kerstboom, Entities.Switch.PlugKerst2, Entities.Switch.PlugKerst3];
-
-    private void VerifyChristmasPlugs(string service, Times times)
-    {
-        foreach (var plug in ChristmasPlugs)
-        {
-            HaMock.VerifyServiceCalled(plug, "switch", service, null, times);
-        }
-    }
-
     private void StartHouse(HouseStateEnum state)
     {
         ResetAllMocks();
         SetupObservables();
-        SetupAwake();
+        SetupHome();
         HaMock.Setup(x => x.CallService("input_text", "set_value", It.IsAny<ServiceTarget>(), It.IsAny<object>()));
         HaMock.Setup(x => x.CallService("input_boolean", "turn_on", It.IsAny<ServiceTarget>(), null));
         HaMock.TriggerStateChange(Entities.InputText.Housestate, state.ToString());
@@ -496,60 +486,34 @@ public class HouseAppTest : TestBase
         houseStateSubject.OnNext(new HouseStateEvent(state, new ButtonEvent(ButtonAreas.House.Voordeur, ButtonEventType.Single, DateTime.MinValue)));
 
     [Theory]
-    [InlineData(HouseStateEnum.Awake)]
-    [InlineData(HouseStateEnum.Away)]
-    [InlineData(HouseStateEnum.Sleeping)]
-    [InlineData(HouseStateEnum.Holiday)]
-    public void ChristmasOff_HouseStateLeavesThePlugsAlone(HouseStateEnum state)
+    [InlineData(HouseStateEnum.Sleeping, false, 1)]
+    [InlineData(HouseStateEnum.Sleeping, true, 0)]
+    [InlineData(HouseStateEnum.Away, false, 0)]
+    [InlineData(HouseStateEnum.Home, false, 0)]
+    public void MotionLightsOff_OnAgainAtSleeping(HouseStateEnum state, bool motionLights, int calls)
     {
-        StartHouse(HouseStateEnum.Awake);
-        SetToggle(Settings.Christmas.Mode, false);
-        HaMock.Invocations.Clear();
+        StartHouse(HouseStateEnum.Home);
+        SetToggle(Settings.Motion.LightsIndoors, motionLights);
 
         Press(state);
 
-        VerifyChristmasPlugs("turn_on", Times.Never());
-        VerifyChristmasPlugs("turn_off", Times.Never());
-    }
-
-    [Theory]
-    [InlineData(HouseStateEnum.Awake, true)]
-    [InlineData(HouseStateEnum.Away, false)]
-    [InlineData(HouseStateEnum.Sleeping, false)]
-    public void ChristmasTurnedOn_PlugsOnAtOnce_OnlyWhileAwake(HouseStateEnum state, bool on)
-    {
-        StartHouse(state);
-
-        SetToggle(Settings.Christmas.Mode, true);
-
-        VerifyChristmasPlugs("turn_on", on ? Times.Once() : Times.Never());
-        VerifyChristmasPlugs("turn_off", Times.Never());
-    }
-
-    [Fact]
-    public void ChristmasTurnedOff_PlugsOffAtOnce()
-    {
-        StartHouse(HouseStateEnum.Awake);
-
-        SetToggle(Settings.Christmas.Mode, false);
-
-        VerifyChristmasPlugs("turn_off", Times.Once());
-        VerifyChristmasPlugs("turn_on", Times.Never());
+        HaMock.Verify(x => x.CallService("input_boolean", "turn_on",
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_boolean.motion_lights_indoors"), null), Times.Exactly(calls));
     }
 
     [Theory]
     [InlineData(HouseStateEnum.Sleeping, false, 1)]
     [InlineData(HouseStateEnum.Sleeping, true, 0)]
     [InlineData(HouseStateEnum.Away, false, 0)]
-    [InlineData(HouseStateEnum.Awake, false, 0)]
-    public void MotionLightsOff_OnAgainAtSleeping(HouseStateEnum state, bool motionLights, int calls)
+    [InlineData(HouseStateEnum.Home, false, 0)]
+    public void HideMenuForKidsOff_OnAgainAtSleeping(HouseStateEnum state, bool hideMenu, int calls)
     {
-        StartHouse(HouseStateEnum.Awake);
-        SetToggle(Settings.Motion.Lights, motionLights);
+        StartHouse(HouseStateEnum.Home);
+        SetToggle(Settings.Dashboard.HideMenuForKids, hideMenu);
 
         Press(state);
 
         HaMock.Verify(x => x.CallService("input_boolean", "turn_on",
-            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_boolean.motion_lights"), null), Times.Exactly(calls));
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_boolean.dashboard_hide_menu_for_kids"), null), Times.Exactly(calls));
     }
 }

@@ -14,7 +14,7 @@ public class VerandaTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState() { State = "Night" });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Night" });
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.LightVeranda.EntityId), 1)).Returns(true);
 
         var app = Context.GetApp<Veranda>();
@@ -31,7 +31,7 @@ public class VerandaTest : TestBase
     {
         // Arrange
         ResetAllMocks();
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState() { State = "Day" });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Day" });
 
         var app = Context.GetApp<Veranda>();
 
@@ -45,7 +45,7 @@ public class VerandaTest : TestBase
     private void CreateVerandaAtNight()
     {
         ResetAllMocks();
-        HaMock.TriggerStateChange(Entities.InputSelect.DayNight.EntityId, new EntityState() { State = "Night" });
+        HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Night" });
         DelayProviderMock.Setup(x => x.MotionClear).Returns(TimeSpan.FromMinutes(5));
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(true);
         Context.GetApp<Veranda>();
@@ -90,7 +90,7 @@ public class VerandaTest : TestBase
         // Arrange
         CreateVerandaAtNight();
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(5).Ticks);
-        SetToggle(Settings.Motion.VerandaLight, false);
+        SetToggle(Settings.Motion.LightVeranda, false);
         LightControlMock.Invocations.Clear();
 
         // Act - the light may be on by the wall switch
@@ -109,7 +109,7 @@ public class VerandaTest : TestBase
         CreateVerandaAtNight();
 
         // Act
-        SetToggle(Settings.Motion.VerandaLight, false);
+        SetToggle(Settings.Motion.LightVeranda, false);
         VerifyLightOff(Times.Once());
         Scheduler.AdvanceBy(TimeSpan.FromHours(1).Ticks);
 
@@ -124,7 +124,7 @@ public class VerandaTest : TestBase
         CreateVerandaAtNight();
 
         // Act
-        SetToggle(Settings.Motion.VerandaLight, true);
+        SetToggle(Settings.Motion.LightVeranda, true);
 
         // Assert
         VerifyLightOff(Times.Never());

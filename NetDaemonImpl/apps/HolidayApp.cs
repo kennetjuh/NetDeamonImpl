@@ -19,7 +19,7 @@ public class HolidayApp : MyNetDaemonBaseApp
 
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
 
-    private const string RadioStation = "media-source://radio_browser/example";
+    private static readonly RadioStation Station = new("Example", "https://example.com/radio.mp3");
 
     private readonly ILightControl lightControl;
     private readonly Random random;
@@ -47,7 +47,7 @@ public class HolidayApp : MyNetDaemonBaseApp
         player = new MediaPlayerEntity(haContext, "media_player.example");
 
         longLight = new Part("Long light",
-            FirstWait: () => Minutes(0, _settingsProvider.Get(Settings.Holiday.Variation)),
+            FirstWait: () => Minutes(0, _settingsProvider.Get(Settings.HolidaySimulation.RandomTimeShift)),
             Wait: () => TimeSpan.Zero,
             // On until bedtime
             Length: () => TimeSpan.FromDays(1),
@@ -58,9 +58,9 @@ public class HolidayApp : MyNetDaemonBaseApp
             Length: () => Minutes(10, 30),
             Switch: on => SwitchLight(light2, on));
         radio = new Part("Radio",
-            FirstWait: () => Minutes(0, _settingsProvider.Get(Settings.Holiday.RadioInterval)),
+            FirstWait: () => Minutes(0, _settingsProvider.Get(Settings.HolidayRadio.StartsAboutEvery)),
             Wait: RadioPause,
-            Length: () => TimeSpan.FromMinutes(_settingsProvider.Get(Settings.Holiday.RadioDuration)),
+            Length: () => TimeSpan.FromMinutes(_settingsProvider.Get(Settings.HolidayRadio.PlaysFor)),
             Switch: SwitchRadio);
 
         _disposables.Add(timer);
@@ -118,19 +118,19 @@ public class HolidayApp : MyNetDaemonBaseApp
         }
         var now = _scheduler.Now.LocalDateTime;
         PlanDay(now);
-        var active = _settingsProvider.Get(Settings.Holiday.Simulation) && now >= windowStart && now < windowEnd;
+        var active = _settingsProvider.Get(Settings.HolidaySimulation.SimulateSomeoneHome) && now >= windowStart && now < windowEnd;
         var dark = active && Helper.GetDayNightState(_entities) == DayNightEnum.Night;
 
         Update(longLight, dark, now);
         Update(shortLight, dark, now);
-        Update(radio, active && _settingsProvider.Get(Settings.Holiday.Radio), now);
+        Update(radio, active && _settingsProvider.Get(Settings.HolidayRadio.PlayRadio), now);
     }
 
     /// <summary>New random times once a day. A bedtime after midnight belongs to the day before.</summary>
     private void PlanDay(DateTime now)
     {
-        var start = _settingsProvider.Get(Settings.Holiday.StartTime);
-        var bedtime = _settingsProvider.Get(Settings.Holiday.Bedtime);
+        var start = _settingsProvider.Get(Settings.HolidaySimulation.EarliestStart);
+        var bedtime = _settingsProvider.Get(Settings.HolidaySimulation.Bedtime);
         var startToday = now.Date + start.ToTimeSpan();
         var today = now >= startToday ? startToday : startToday.AddDays(-1);
         var end = today.Date + bedtime.ToTimeSpan();
@@ -144,7 +144,7 @@ public class HolidayApp : MyNetDaemonBaseApp
         }
         day = today;
         plannedEnd = end;
-        var variation = _settingsProvider.Get(Settings.Holiday.Variation);
+        var variation = _settingsProvider.Get(Settings.HolidaySimulation.RandomTimeShift);
         windowStart = today + Minutes(0, variation);
         windowEnd = end + Minutes(-variation, variation);
         _logger.LogInformation("Holiday: simulation from {Start} to {End}", windowStart, windowEnd);
@@ -185,7 +185,7 @@ public class HolidayApp : MyNetDaemonBaseApp
     }
 
     private void SwitchLight(LightEntity light, bool on) =>
-        lightControl.SetLight(light, on ? _settingsProvider.Get(Settings.Holiday.Brightness) : 0);
+        lightControl.SetLight(light, on ? _settingsProvider.Get(Settings.HolidayLights.Brightness) : 0);
 
     private void SwitchRadio(bool on)
     {
@@ -194,18 +194,15 @@ public class HolidayApp : MyNetDaemonBaseApp
             player.MediaStop();
             return;
         }
-        player.VolumeSet(_settingsProvider.Get(Settings.Holiday.RadioVolume) / 100);
-        player.PlayMedia(new MediaPlayerPlayMediaParameters
-        {
-            Media = new { media_content_id = RadioStation, media_content_type = "audio/mpeg" },
-        });
+        player.VolumeSet(_settingsProvider.Get(Settings.HolidayRadio.Volume) / 100);
+        player.PlayRadio(Station);
     }
 
     /// <summary>The rest of the interval after the radio stopped, a quarter of the interval shorter or longer.</summary>
     private TimeSpan RadioPause()
     {
-        var interval = _settingsProvider.Get(Settings.Holiday.RadioInterval);
-        var pause = Minutes(interval * 0.75, interval * 1.25) - TimeSpan.FromMinutes(_settingsProvider.Get(Settings.Holiday.RadioDuration));
+        var interval = _settingsProvider.Get(Settings.HolidayRadio.StartsAboutEvery);
+        var pause = Minutes(interval * 0.75, interval * 1.25) - TimeSpan.FromMinutes(_settingsProvider.Get(Settings.HolidayRadio.PlaysFor));
         return pause > Tick ? pause : Tick;
     }
 

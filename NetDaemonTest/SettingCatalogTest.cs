@@ -6,51 +6,31 @@ namespace NetDaemonTest;
 
 public class SettingCatalogTest
 {
-    public static class TestSettings
+    public static class Group
     {
-        [SettingsIcon("mdi:lamp")]
-        public static class NightBrightness
-        {
-            public static readonly NumberSetting Hal = new("Night brightness Hal", 1, 255, Default: 1);
-            public static readonly NumberSetting Keuken = new("Night brightness Keuken", 1, 255, Default: 1);
-            public static readonly string NotASetting = "ignored";
-        }
-
-        public static class Kids
-        {
-            public static readonly ToggleSetting Alarm = new("Kids alarm");
-        }
-
-        public static class Empty
-        {
-        }
+        public static readonly NumberSetting Hal = new("Night brightness Hal", 1, 255, Default: 1);
+        public static readonly ToggleSetting Alarm = new("Kids alarm");
+        public static readonly string NotASetting = "ignored";
     }
 
     [Fact]
-    public void Read_SectionPerNestedClass_InCodeOrder()
+    public void Of_OnlyTheSettings_InCodeOrder()
     {
-        var sections = SettingCatalog.Read(typeof(TestSettings));
-
-        Assert.Equal(["Night brightness", "Kids"], sections.Select(s => s.Title));
-        Assert.Equal([TestSettings.NightBrightness.Hal, TestSettings.NightBrightness.Keuken], sections[0].Settings);
-        Assert.Equal(["mdi:lamp", SettingSection.DefaultIcon], sections.Select(s => s.Icon));
+        Assert.Equal([Group.Hal, Group.Alarm], SettingCatalog.Of(typeof(Group)));
     }
 
     [Fact]
-    public void Sections_EachButtonHasItsOwnIcon()
+    public void All_HasTheSettingsOfEveryGroup()
     {
-        var icons = SettingCatalog.Sections.Where(s => s.Settings.Count > Generate.SettingsSync.MaxSettingsOnStartPage).Select(s => s.Icon).ToList();
-
-        Assert.DoesNotContain(SettingSection.DefaultIcon, icons);
-        Assert.Equal(icons.Distinct(), icons);
+        Assert.Contains(Settings.KidsBedReminder.Time, SettingCatalog.All);
+        Assert.Contains(Settings.BrightnessDaylightSteps.Step1, SettingCatalog.All);
+        Assert.Equal(SettingCatalog.All.Count, SettingCatalog.All.Select(s => s.EntityId).Distinct().Count());
     }
 
     [Fact]
-    public void Sections_ContainsTheRealSettings()
+    public void All_DefaultIsInTheRange()
     {
-        var kids = Assert.Single(SettingCatalog.Sections, s => s.Title == "Kids");
-        Assert.Contains(Settings.Kids.BeddenAlarm, kids.Settings);
-        Assert.Contains(Settings.Kids.BeddenAlarmTime, kids.Settings);
+        Assert.All(SettingCatalog.All.OfType<NumberSetting>(), n => Assert.InRange(n.Default, n.Min, n.Max));
     }
 
     [Theory]
@@ -64,8 +44,8 @@ public class SettingCatalogTest
     [Fact]
     public void EntityId_FromDomainAndName_OrOverride()
     {
-        Assert.Equal("input_number.night_brightness_hal", TestSettings.NightBrightness.Hal.EntityId);
-        Assert.Equal("input_boolean.kids_alarm", TestSettings.Kids.Alarm.EntityId);
-        Assert.Equal("input_datetime.beddenalarmkids", Settings.Kids.BeddenAlarmTime.EntityId);
+        Assert.Equal("input_number.night_brightness_hal", Group.Hal.EntityId);
+        Assert.Equal("input_boolean.kids_alarm", Group.Alarm.EntityId);
+        Assert.Equal("input_datetime.kids_bed_reminder_time", Settings.KidsBedReminder.Time.EntityId);
     }
 }

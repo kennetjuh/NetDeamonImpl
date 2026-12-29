@@ -6,6 +6,7 @@ using NetDaemonTest.Apps.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Xunit;
 
 namespace NetDaemonTest.Apps;
@@ -36,17 +37,17 @@ public class HolidayAppTest : TestBase
         ResetAllMocks();
         GoTo(time);
         Set("input_text.housestate", houseState);
-        Set("input_select.day_night", dayNight);
+        Set("input_select.day_or_night", dayNight);
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns(() => _alarm);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Simulation)).Returns(() => _simulation);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.StartTime)).Returns(new TimeOnly(10, 0));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Bedtime)).Returns(() => _bedtime);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Variation)).Returns(20);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Brightness)).Returns(21);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Radio)).Returns(() => _radio);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.RadioVolume)).Returns(15);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.RadioInterval)).Returns(60);
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.RadioDuration)).Returns(20);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidaySimulation.SimulateSomeoneHome)).Returns(() => _simulation);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidaySimulation.EarliestStart)).Returns(new TimeOnly(10, 0));
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidaySimulation.Bedtime)).Returns(() => _bedtime);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidaySimulation.RandomTimeShift)).Returns(20);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidayLights.Brightness)).Returns(21);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidayRadio.PlayRadio)).Returns(() => _radio);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidayRadio.Volume)).Returns(15);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidayRadio.StartsAboutEvery)).Returns(60);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidayRadio.PlaysFor)).Returns(20);
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>()))
             .Callback<LightEntity, double?>((l, b) => _calls.Add((Now, l.EntityId, b!.Value))).Returns(true);
         HaMock.Setup(x => x.CallService("media_player", It.IsAny<string>(), It.IsAny<ServiceTarget>(), It.IsAny<object>()))
@@ -59,6 +60,7 @@ public class HolidayAppTest : TestBase
                         Assert.Equal(0.15, ((MediaPlayerVolumeSetParameters)data!).VolumeLevel);
                         break;
                     case "play_media":
+                        Assert.Contains("https://example.com/radio.mp3", JsonSerializer.Serialize(data));
                         _calls.Add((Now, Radio, 1));
                         break;
                     case "media_stop":
@@ -128,7 +130,7 @@ public class HolidayAppTest : TestBase
     {
         Start(At(18));
         GoTo(At(19));
-        Set("input_select.day_night", "Day");
+        Set("input_select.day_or_night", "Day");
         GoTo(At(19, 1));
 
         Assert.Equal(0, Calls(LongLight)[^1].Value);
@@ -149,7 +151,7 @@ public class HolidayAppTest : TestBase
     }
 
     [Theory]
-    [InlineData("Awake")]
+    [InlineData("Home")]
     [InlineData("Away")]
     [InlineData("Sleeping")]
     public void NotHoliday_NothingHappens(string houseState)
@@ -164,7 +166,7 @@ public class HolidayAppTest : TestBase
     [Fact]
     public void HolidayStarts_WaitsForLightsOfTheHouseState()
     {
-        Start(At(18), "Awake");
+        Start(At(18), "Home");
         Set("input_text.housestate", "Holiday");
 
         GoTo(At(18, 1));
@@ -184,7 +186,7 @@ public class HolidayAppTest : TestBase
         }
         _calls.Clear();
 
-        Set("input_text.housestate", "Awake");
+        Set("input_text.housestate", "Home");
         GoTo(At(23, 30));
 
         Assert.Equal((Radio, 0), (Assert.Single(_calls).Name, _calls[0].Value));
@@ -250,9 +252,9 @@ public class HolidayAppTest : TestBase
     public void ErrorInOneUpdate_NextUpdateRuns()
     {
         Start(At(18));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Simulation)).Throws<InvalidOperationException>();
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidaySimulation.SimulateSomeoneHome)).Throws<InvalidOperationException>();
         GoTo(At(18, 10));
-        SettingsProviderMock.Setup(x => x.Get(Settings.Holiday.Simulation)).Returns(true);
+        SettingsProviderMock.Setup(x => x.Get(Settings.HolidaySimulation.SimulateSomeoneHome)).Returns(true);
 
         GoTo(At(19));
 

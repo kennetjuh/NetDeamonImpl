@@ -1,4 +1,5 @@
 using System;
+using System.Reactive;
 
 namespace NetDaemonInterface;
 
@@ -15,4 +16,7 @@ public interface ISettingsProvider
     IObservable<bool> Changes(ToggleSetting setting);
     IObservable<TimeOnly> Changes(TimeSetting setting);
     IObservable<string> Changes(SelectSetting setting);
+
+    /// <summary>Each time the button is pressed in Home Assistant.</summary>
+    IObservable<Unit> Presses(ButtonSetting setting);
 }

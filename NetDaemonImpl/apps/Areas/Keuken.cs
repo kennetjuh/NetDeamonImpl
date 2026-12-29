@@ -9,8 +9,6 @@ namespace NetDaemonImpl.apps.Areas;
 [NetDaemonApp]
 public class Keuken : AreaBase
 {
-    private const double minBrightness = 50;
-    private const double maxBrightness = 255;
     private readonly LightEntity eiland;
     private readonly LightEntity keuken;
 
@@ -29,7 +27,8 @@ public class Keuken : AreaBase
     {
         DefaultMotionManualButton([keuken, eiland]);
 
-        var brightness = lightControl.LuxBasedBrightness.GetBrightness(minBrightness, maxBrightness);
+        var brightness = lightControl.LuxBasedBrightness.GetBrightness(
+            _settingsProvider.Get(Settings.BrightnessByDaylight.KeukenAndEilandDark), _settingsProvider.Get(Settings.BrightnessByDaylight.KeukenAndEilandBright));
         switch (buttonEvent.Event)
 		{
             case ButtonEventType.Single:
@@ -72,6 +71,6 @@ public class Keuken : AreaBase
 
     public override void MotionDetected(string entityId)
     {
-        DefaultMotionDetected([keuken, eiland], Settings.Motion.BrightnessKeuken);
+        DefaultMotionDetected([keuken, eiland], Settings.BrightnessFixed.MotionKeukenAndEiland);
     }
 }

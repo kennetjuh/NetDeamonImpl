@@ -39,7 +39,7 @@ public class Garage : AreaBase
                 }
                 else
                 {
-                    lightControl.SetLight(lightSfeer, 150);
+                    lightControl.SetLight(lightSfeer, _settingsProvider.Get(Settings.BrightnessFixed.RoomButtonGarageSfeer));
                     lightControl.SetLight(lightLinks, 0);
                     lightControl.SetLight(lightRechts1, 0);
                     lightControl.SetLight(lightRechts2, 0);

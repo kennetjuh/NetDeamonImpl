@@ -4,7 +4,7 @@ namespace NetDaemonImpl.Modules
 {
     public class DelayProvider(ISettingsProvider settingsProvider) : IDelayProvider
     {
-        public TimeSpan MotionClear => TimeSpan.FromMinutes(settingsProvider.Get(Settings.Motion.OffDelay));
+        public TimeSpan MotionClear => TimeSpan.FromMinutes(settingsProvider.Get(Settings.Motion.LightsOffAfter));
 
         public TimeSpan MotionClearManual => TimeSpan.FromMinutes(10);
 

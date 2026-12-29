@@ -26,8 +26,8 @@ public class TadoAppTest : TestBase
         {
             HaMock.Object.TriggerStateChange(TadoMode, tadoType);
         }
-        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.TadoSchedule)).Returns(() => _helper);
-        SettingsProviderMock.Setup(x => x.Changes(Settings.Heating.TadoSchedule)).Returns(_settingChanges);
+        SettingsProviderMock.Setup(x => x.Get(Settings.Heating.Mode)).Returns(() => _helper);
+        SettingsProviderMock.Setup(x => x.Changes(Settings.Heating.Mode)).Returns(_settingChanges);
         // Setting the helper or tado's select changes their state, as Home Assistant does.
         HaMock.Setup(x => x.CallService("input_select", "select_option", It.IsAny<ServiceTarget>(), It.IsAny<InputSelectSelectOptionParameters>()))
             .Callback<string, string, ServiceTarget?, object?>((_, _, _, data) =>
@@ -43,7 +43,7 @@ public class TadoAppTest : TestBase
 
     private void VerifyHelperSet(string name, Times times) =>
         HaMock.Verify(x => x.CallService("input_select", "select_option",
-            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_select.tado_schedule"),
+            It.Is<ServiceTarget>(t => t.EntityIds!.Single() == "input_select.heating_mode"),
             It.Is<InputSelectSelectOptionParameters>(p => (string)p.Option! == name)), times);
 
     private void VerifyTadoSet(string tadoType, Times times) =>
@@ -57,7 +57,7 @@ public class TadoAppTest : TestBase
     [Fact]
     public void Names_CoverAllOptionsOfTheSetting()
     {
-        Assert.Equal(Settings.Heating.TadoSchedule.Options.Order(),
+        Assert.Equal(Settings.Heating.Mode.Options.Order(),
             TadoApp.TadoTypes.Keys.Concat(TadoApp.Temperatures.Keys).Append(TadoApp.Away).Order());
         Assert.Equal(["one_day", "seven_day", "three_day"], TadoApp.TadoTypes.Values.Order());
     }

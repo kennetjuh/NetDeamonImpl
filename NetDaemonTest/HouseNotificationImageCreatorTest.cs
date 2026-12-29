@@ -50,13 +50,13 @@ namespace NetDaemonTest
         {
             var sut = Create();
             var night = false;
-            sut.Status(Icon, "Awake", () => true);
+            sut.Status(Icon, "Home", () => true);
             sut.Status(Icon, "Night", () => night);
             sut.Status(Icon, "Alarm on", () => true, highlight: true);
 
-            Assert.Equal(["Awake", "Alarm on"], Texts(sut)[..^1]);
+            Assert.Equal(["Home", "Alarm on"], Texts(sut)[..^1]);
             night = true;
-            Assert.Equal(["Awake", "Night", "Alarm on"], Texts(sut)[..^1]);
+            Assert.Equal(["Home", "Night", "Alarm on"], Texts(sut)[..^1]);
 
             var chips = sut.Layout().Where(i => i.Kind == ImageItemKind.Chip).ToList();
             Assert.Equal([false, false, true], chips.Select(c => c.Highlight));
@@ -130,6 +130,36 @@ namespace NetDaemonTest
         }
 
         [Fact]
+        public void Value_WithValueIcon_IconInsteadOfText_AtTheSameRightEdge()
+        {
+            var sut = Create();
+            byte[]? valueIcon = null;
+            sut.Value(ImageSide.Right, Icon, () => "8.5°");
+            sut.Value(ImageSide.Right, Icon, () => "0d", valueIcon: () => valueIcon);
+            Assert.Equal(["8.5°", "0d"], Texts(sut)[..2]);
+            var rightEdge = sut.Layout().First(i => i.Kind == ImageItemKind.Text).Rect.Left;
+
+            valueIcon = Icon;
+
+            Assert.Equal("8.5°", Assert.Single(Texts(sut)[..^1]));
+            var icon = sut.Layout().Where(i => i.Kind == ImageItemKind.Icon).ElementAt(2);
+            Assert.Same(valueIcon, icon.Icon);
+            AssertClose(rightEdge, icon.Rect.Right);
+            Assert.Equal(HouseNotificationImageCreator.Dim, icon.Alpha);
+        }
+
+        [Fact]
+        public void Value_OnlyValueIcons_ColumnIsWideEnough()
+        {
+            var sut = Create();
+            sut.Value(ImageSide.Right, Icon, () => "", valueIcon: () => Icon);
+
+            var icons = sut.Layout().Where(i => i.Kind == ImageItemKind.Icon).ToList();
+
+            Assert.True(icons[1].Rect.Left > icons[0].Rect.Right, "The icons do not overlap");
+        }
+
+        [Fact]
         public void Footer_Joined_NullShowsDash_EmptyLeftOut()
         {
             var sut = Create();
@@ -189,7 +219,7 @@ namespace NetDaemonTest
         {
             // Arrange
             var sut = Create();
-            sut.Status(Icon, "Awake", () => true);
+            sut.Status(Icon, "Home", () => true);
 
             // Act
             var items = sut.Layout();
@@ -201,7 +231,7 @@ namespace NetDaemonTest
             AssertClose(chip.Rect.MidY, icon.Rect.MidY);
             AssertClose(icon.Rect.Right + 12, label.Rect.Left);
             AssertClose(chip.Rect.MidY + label.TextSize * BaselineFactor, label.Rect.Top);
-            AssertClose(label.Rect.Left + Measure("Awake", label.TextSize) + 20, chip.Rect.Right);
+            AssertClose(label.Rect.Left + Measure("Home", label.TextSize) + 20, chip.Rect.Right);
         }
 
         [Fact]

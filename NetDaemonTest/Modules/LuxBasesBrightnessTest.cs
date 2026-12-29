@@ -1,11 +1,20 @@
 ﻿using NetDaemon.HassModel.Entities;
 using NetDaemonImpl.Modules;
+using Moq;
+using NetDaemonInterface;
+using NetDaemonTest.Apps.Helpers;
+using System.Linq;
 using Xunit;
 
 namespace NetDaemonTest.Modules
 {
     public class LuxBasesBrightnessTest : HaContextTestBase
     {
+        private readonly Mock<ISettingsProvider> settings = new(MockBehavior.Strict);
+        private readonly BrightnessDefaults brightness = new();
+
+        public LuxBasesBrightnessTest() => brightness.Apply(settings);
+
         [Fact]
         public void GetLux_StateNull_VerifyReturn()
         {
@@ -13,7 +22,7 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = null });
 
             // Act
-            var sut = new LuxBasedBrightness(haContextMock.Object);
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
             var lux = sut.GetLux();
 
             // Assert
@@ -27,7 +36,7 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = "10" });
 
             // Act
-            var sut = new LuxBasedBrightness(haContextMock.Object);
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
             var lux = sut.GetLux();
 
             // Assert
@@ -42,7 +51,7 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux2.EntityId)).Returns(new EntityState() { State = "30" });
 
             // Act
-            var sut = new LuxBasedBrightness(haContextMock.Object);
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
             var lux = sut.GetLux();
 
             // Assert
@@ -57,7 +66,7 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux2.EntityId)).Returns(new EntityState() { State = "20.15" });
 
             // Act
-            var sut = new LuxBasedBrightness(haContextMock.Object);
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
             var lux = sut.GetLux();
 
             // Assert
@@ -78,7 +87,7 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = lux.ToString() });
 
             // Act
-            var sut = new LuxBasedBrightness(haContextMock.Object);
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
             var actual = sut.GetBrightness(min, max);
 
             // Assert
@@ -92,7 +101,7 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = null });
 
             // Act
-            var sut = new LuxBasedBrightness(haContextMock.Object);
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
             var actual = sut.GetBrightness(1, 100);
 
             // Assert
@@ -109,10 +118,39 @@ namespace NetDaemonTest.Modules
             haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = lux });
 
             // Act
-            var brightness = new LuxBasedBrightness(haContextMock.Object).GetBrightness(0, 60);
+            var brightness = new LuxBasedBrightness(haContextMock.Object, settings.Object).GetBrightness(0, 60);
 
             // Assert
             Assert.Equal(expected, brightness);
+        }
+
+        [Theory]
+        [InlineData(new double[] { 1, 2, 3, 4, 5, 6 }, 40)] // lower steps: brighter at the same light
+        [InlineData(new double[] { 6, 1, 5, 2, 4, 3 }, 40)] // the order does not matter
+        [InlineData(new double[] { 5, 6, 7, 8, 9, 10 }, 0)]
+        public void GetBrightness_ChangedSteps_UsedAtOnce(double[] steps, double expected)
+        {
+            // Arrange - the steps change after the start
+            haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = "4" });
+            var sut = new LuxBasedBrightness(haContextMock.Object, settings.Object);
+            foreach (var (setting, value) in Settings.BrightnessDaylightSteps.All.Zip(steps))
+            {
+                brightness.Set(setting, value);
+            }
+
+            // Act
+            var actual = sut.GetBrightness(0, 60);
+
+            // Assert
+            Assert.Equal(expected, actual);
+        }
+
+        [Fact]
+        public void GetBrightness_DarkBrighterThanBright_GoesDown()
+        {
+            haContextMock.Setup(x => x.GetState(entities.Sensor.SensorLux1.EntityId)).Returns(new EntityState() { State = "50" });
+
+            Assert.Equal(40, new LuxBasedBrightness(haContextMock.Object, settings.Object).GetBrightness(60, 0));
         }
     }
 }

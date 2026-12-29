@@ -15,7 +15,7 @@ public class HelperTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputSelect.DayNight, DayNightEnum.Day.ToString());
+        haMock.TriggerStateChange(entities.InputSelect.DayOrNight, DayNightEnum.Day.ToString());
 
         // Act
         var result = Helper.GetDayNightState(entities);
@@ -31,7 +31,7 @@ public class HelperTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputSelect.DayNight, DayNightEnum.Night.ToString());
+        haMock.TriggerStateChange(entities.InputSelect.DayOrNight, DayNightEnum.Night.ToString());
 
         // Act
         var result = Helper.GetDayNightState(entities);
@@ -47,7 +47,7 @@ public class HelperTest
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputSelect.DayNight, "invalid");
+        haMock.TriggerStateChange(entities.InputSelect.DayOrNight, "invalid");
 
         // Act
         var result = Helper.GetDayNightState(entities);
@@ -57,19 +57,19 @@ public class HelperTest
     }
 
     [Fact]
-    public void GetHouseState_Awake_ReturnsAwake()
+    public void GetHouseState_Home_ReturnsHome()
     {
         // Arrange
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputText.Housestate, HouseStateEnum.Awake.ToString());
+        haMock.TriggerStateChange(entities.InputText.Housestate, HouseStateEnum.Home.ToString());
 
         // Act
         var result = Helper.GetHouseState(entities);
 
         // Assert
-        Assert.Equal(HouseStateEnum.Awake, result);
+        Assert.Equal(HouseStateEnum.Home, result);
     }
 
     [Fact]
@@ -104,20 +104,22 @@ public class HelperTest
         Assert.Equal(HouseStateEnum.Sleeping, result);
     }
 
-    [Fact]
-    public void GetHouseState_InvalidState_ReturnsAwake()
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("Awake")] // the old name of Home, still in the helper after the rename
+    public void GetHouseState_InvalidState_ReturnsHome(string state)
     {
         // Arrange
         var haMock = new HaContextMock(Moq.MockBehavior.Strict);
         haMock.CallBase = true;
         var entities = new Entities(haMock.Object);
-        haMock.TriggerStateChange(entities.InputText.Housestate, "invalid");
+        haMock.TriggerStateChange(entities.InputText.Housestate, state);
 
         // Act
         var result = Helper.GetHouseState(entities);
 
         // Assert
-        Assert.Equal(HouseStateEnum.Awake, result);
+        Assert.Equal(HouseStateEnum.Home, result);
     }
 
     [Theory]

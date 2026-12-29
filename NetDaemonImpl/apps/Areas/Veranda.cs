@@ -16,13 +16,13 @@ public class Veranda : AreaBase
         light = _entities.Light.LightVeranda;
 
         SubscribeToMotionSensor(_entities.BinarySensor.MotionVeranda);
-        SubscribeToSetting(Settings.Motion.VerandaLight, MotionLightChanged);
+        SubscribeToSetting(Settings.Motion.LightVeranda, MotionLightChanged);
     }
 
     public override void MotionCleared(string entityId)
     {
         // Without the motion light the wall switch decides
-        if (!_settingsProvider.Get(Settings.Motion.VerandaLight))
+        if (!_settingsProvider.Get(Settings.Motion.LightVeranda))
         {
             return;
         }
@@ -53,7 +53,7 @@ public class Veranda : AreaBase
         StopAfterTask();
 
         //Only trigger when night
-        if (Helper.GetDayNightState(_entities) == DayNightEnum.Night && _settingsProvider.Get(Settings.Motion.VerandaLight))
+        if (Helper.GetDayNightState(_entities) == DayNightEnum.Night && _settingsProvider.Get(Settings.Motion.LightVeranda))
         {
             onByMotion = true;
             lightControl.SetLight(light, 1);

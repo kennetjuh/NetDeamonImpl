@@ -26,10 +26,10 @@ public class ScootmobielApp : MyNetDaemonBaseApp
         plug = _entities.Switch.PlugGarage;
         _disposables.Add(timer);
 
-        SubscribeToSetting(Settings.Scootmobiel.Charging, _ => Update());
+        SubscribeToSetting(Settings.Scootmobiel.ChargeOnSchedule, _ => Update());
         SubscribeToSetting(Settings.Scootmobiel.StartTime, _ => Update());
-        SubscribeToSetting(Settings.Scootmobiel.Duration, _ => Update());
-        SubscribeToSetting(Settings.Scootmobiel.Interval, _ => Update());
+        SubscribeToSetting(Settings.Scootmobiel.ChargingTime, _ => Update());
+        SubscribeToSetting(Settings.Scootmobiel.ChargeEvery, _ => Update());
 
         charging = Plan();
         FollowSchedule();
@@ -69,12 +69,12 @@ public class ScootmobielApp : MyNetDaemonBaseApp
     private bool Plan()
     {
         timer.Disposable = null;
-        if (!_settingsProvider.Get(Settings.Scootmobiel.Charging))
+        if (!_settingsProvider.Get(Settings.Scootmobiel.ChargeOnSchedule))
         {
             return false;
         }
         var now = _scheduler.Now;
-        var duration = TimeSpan.FromMinutes(_settingsProvider.Get(Settings.Scootmobiel.Duration));
+        var duration = TimeSpan.FromMinutes(_settingsProvider.Get(Settings.Scootmobiel.ChargingTime));
         // Yesterday: the end can be after midnight
         var day = DateOnly.FromDateTime(now.LocalDateTime).AddDays(-1);
         while (!IsChargingDay(day) || Start(day) + duration <= now)
@@ -88,7 +88,7 @@ public class ScootmobielApp : MyNetDaemonBaseApp
     }
 
     private bool IsChargingDay(DateOnly day) =>
-        (day.DayNumber - FirstDay.DayNumber) % (int)_settingsProvider.Get(Settings.Scootmobiel.Interval) == 0;
+        (day.DayNumber - FirstDay.DayNumber) % (int)_settingsProvider.Get(Settings.Scootmobiel.ChargeEvery) == 0;
 
     private DateTimeOffset Start(DateOnly day) => new(day.ToDateTime(_settingsProvider.Get(Settings.Scootmobiel.StartTime), DateTimeKind.Local));
 }
