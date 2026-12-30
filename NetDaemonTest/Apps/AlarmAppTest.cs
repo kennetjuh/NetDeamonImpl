@@ -9,6 +9,8 @@ using NetDaemonInterface.Observable;
 using NetDaemonTest.Apps.Helpers;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reactive;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Threading.Tasks;
 using Xunit;
@@ -21,6 +23,7 @@ public class AlarmAppTest : TestBase
     private readonly Subject<string> alarmStateChanges = new();
     private readonly Subject<HouseStateEvent> houseStateEvents = new();
     private readonly Subject<NotifyActionEnum> actionPressed = new();
+    private readonly Subject<ButtonSetting> testPresses = new();
     private string storedState = "Disarmed";
 
     /// <summary>A service call as the app made it.</summary>
@@ -52,6 +55,8 @@ public class AlarmAppTest : TestBase
         HaMock.Setup(x => x.CallService(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ServiceTarget?>(), It.IsAny<object?>()));
         HaMock.Object.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState { State = dayNight });
         SettingsProviderMock.Setup(x => x.Get(It.IsAny<NumberSetting>())).Returns<NumberSetting>(s => s.Default);
+        SettingsProviderMock.Setup(x => x.Get(Settings.AlarmBeeps.Volume)).Returns(Settings.AlarmBeeps.Volume.Default);
+        SettingsProviderMock.Setup(x => x.Presses(It.IsAny<ButtonSetting>())).Returns<ButtonSetting>(b => testPresses.Where(p => p == b).Select(_ => Unit.Default));
         SettingsProviderMock.Setup(x => x.Get(Settings.Alarm.State)).Returns(() => storedState);
         SettingsProviderMock.Setup(x => x.Changes(Settings.Alarm.State)).Returns(alarmStateChanges);
         HouseStateEventsMock.Setup(x => x.Event).Returns(houseStateEvents);
@@ -72,6 +77,186 @@ public class AlarmAppTest : TestBase
         var app = CreateApp("Armed", dayNight);
         HaMock.Invocations.Clear();
         return app;
+    }
+
+    private void Set(NumberSetting setting, double value) => SettingsProviderMock.Setup(x => x.Get(setting)).Returns(value);
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(5, 5)]
+    public void Arming_AsManyBeepsAsTheSetting(int count, int expected)
+    {
+        // Arrange
+        CreateApp();
+        Set(Settings.AlarmBeeps.ArmingCount, count);
+
+        // Act
+        PressArm();
+        Advance(TimeSpan.FromSeconds(30));
+
+        // Assert - silent also means that the siren is not touched
+        Assert.Equal(expected, Siren().Count(x => x == "light_voice"));
+        Assert.Equal(expected, Siren().Count(x => x == "mute"));
+    }
+
+    [Fact]
+    public void Triggering_MoreBeepsPerInterval()
+    {
+        // Arrange
+        var app = CreateArmed();
+        Set(Settings.AlarmBeeps.TriggeringCount, 2);
+
+        // Act
+        app.Trigger("Test sensor");
+        Advance(TimeSpan.FromMilliseconds(999));
+
+        // Assert - 300 ms on, 100 ms off, twice
+        Assert.Equal(["light_voice", "mute", "light_voice", "mute"], Siren());
+        Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(5, Siren().Count);
+    }
+
+    [Theory]
+    [InlineData(10, 300, 2)]
+    [InlineData(3, 2000, 1)]
+    public void Triggering_BeepsThatDoNotFitInTheInterval_LeftOut(int count, int length, int expected)
+    {
+        // Arrange
+        var app = CreateArmed();
+        Set(Settings.AlarmBeeps.TriggeringCount, count);
+        Set(Settings.AlarmBeeps.TriggeringLength, length);
+
+        // Act
+        app.Trigger("Test sensor");
+        Advance(TimeSpan.FromMilliseconds(999));
+
+        // Assert
+        Assert.Equal(expected, Siren().Count(x => x == "light_voice"));
+    }
+
+    [Fact]
+    public void Triggering_NoBeeps_TheRealAlarmStillFollows()
+    {
+        // Arrange
+        var app = CreateArmed();
+        Set(Settings.AlarmBeeps.TriggeringCount, 0);
+
+        // Act
+        app.Trigger("Test sensor");
+
+        // Assert
+        Advance(TimeSpan.FromSeconds(9));
+        Assert.Empty(Siren());
+        Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(["light_voice"], Siren());
+    }
+
+    [Fact]
+    public void NewBeepsWhileOneIsOn_TheSirenDoesNotStayOn()
+    {
+        // Arrange - armed at once, so it is triggered during the first beep of Arming
+        var app = CreateApp();
+        Set(Settings.Alarm.ArmedAfter, 0);
+        Set(Settings.AlarmBeeps.TriggeringCount, 0);
+        PressArm();
+        Advance(TimeSpan.FromTicks(1));
+
+        // Act
+        app.Trigger("Test sensor");
+
+        // Assert
+        Assert.Equal(["light_voice", "mute"], Siren());
+    }
+
+    [Fact]
+    public void BeepVolume_FromTheSetting_TheRealAlarmStaysHigh()
+    {
+        // Arrange
+        var app = CreateArmed();
+        SettingsProviderMock.Setup(x => x.Get(Settings.AlarmBeeps.Volume)).Returns("Middle");
+
+        // Act
+        app.Trigger("Test sensor");
+        Advance(TimeSpan.FromSeconds(10));
+
+        // Assert
+        var volumes = Calls().Where(c => c.Entity == Entities.Select.SireneVolume.EntityId).Select(c => ((SelectSelectOptionParameters)c.Data!).Option as string).ToList();
+        Assert.Equal(["MIDDLE", "HIGH"], volumes.Distinct());
+        Assert.Equal("HIGH", volumes[^1]);
+    }
+
+    [Fact]
+    public void TestButtons_PlayTheBeepsOfTheirAction()
+    {
+        // Arrange
+        CreateApp();
+
+        // Act and assert
+        testPresses.OnNext(Settings.AlarmBeeps.DisarmingTest);
+        Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(2, Siren().Count(x => x == "light_voice"));
+
+        HaMock.Invocations.Clear();
+        testPresses.OnNext(Settings.AlarmBeeps.ArmingTest);
+        Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(3, Siren().Count(x => x == "light_voice"));
+
+        // Triggering: three intervals, then silence
+        HaMock.Invocations.Clear();
+        testPresses.OnNext(Settings.AlarmBeeps.TriggeringTest);
+        Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(["light_voice", "mute", "light_voice", "mute", "light_voice", "mute"], Siren());
+        Assert.Empty(StoredStates());
+        Assert.Empty(LightCalls(Entities.Light.Inkom.EntityId));
+    }
+
+    [Fact]
+    public void TestButton_WhileTheAlarmIsOn_DoesNothing()
+    {
+        // Arrange
+        CreateArmed();
+
+        // Act
+        testPresses.OnNext(Settings.AlarmBeeps.ArmingTest);
+        testPresses.OnNext(Settings.AlarmBeeps.TriggeringTest);
+        Advance(TimeSpan.FromSeconds(5));
+
+        // Assert
+        Assert.Empty(Siren());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void Arming_AsManyRedFlashesAsTheSetting(int flashes)
+    {
+        // Arrange
+        CreateApp();
+        Set(Settings.AlarmLights.RedFlashesAtArming, flashes);
+
+        // Act
+        PressArm();
+        Advance(TimeSpan.FromSeconds(30));
+
+        // Assert - each flash goes off again
+        var calls = LightCalls(Entities.Light.Inkom.EntityId);
+        Assert.Equal(flashes, calls.Count(c => c.Service == "turn_on"));
+        Assert.Equal(flashes, calls.Count(c => c.Service == "turn_off"));
+    }
+
+    [Fact]
+    public void ArmingByHand_NoRedFlashes_LightsAreNotTouched()
+    {
+        // Arrange
+        CreateApp();
+        Set(Settings.AlarmLights.RedFlashesAtArming, 0);
+
+        // Act
+        alarmStateChanges.OnNext("Arming");
+        Advance(TimeSpan.FromSeconds(30));
+
+        // Assert
+        Assert.DoesNotContain(Calls(), c => c.Domain is "scene" or "light");
     }
 
     [Theory]
@@ -96,14 +281,14 @@ public class AlarmAppTest : TestBase
         // Act
         PressArm();
 
-        // Assert - Arming stored, three beeps of 200 ms with 300 ms pause
+        // Assert - Arming stored, three beeps of 300 ms with 300 ms pause
         Assert.Equal(["Arming"], StoredStates());
         Assert.Equal(["light_voice"], Siren());
-        Advance(TimeSpan.FromMilliseconds(200));
+        Advance(TimeSpan.FromMilliseconds(300));
         Assert.Equal(["light_voice", "mute"], Siren());
         Advance(TimeSpan.FromMilliseconds(300));
         Assert.Equal(3, Siren().Count);
-        Advance(TimeSpan.FromMilliseconds(700));
+        Advance(TimeSpan.FromMilliseconds(900));
         Assert.Equal(["light_voice", "mute", "light_voice", "mute", "light_voice", "mute"], Siren());
 
         // The lights go red one second after the button (the house state turns them off first), at day brightness
@@ -253,7 +438,7 @@ public class AlarmAppTest : TestBase
         Assert.Equal("mute", Siren().First());
         Assert.Contains(Calls(), c => c.Domain == "scene" && c.Service == "turn_on");
         NotifyMock.Verify(x => x.NotifyAlarm("Alarm uitgezet", It.Is<string>(m => m.StartsWith("Test sensor, uitgezet om ")), Image));
-        Advance(TimeSpan.FromMilliseconds(500));
+        Advance(TimeSpan.FromMilliseconds(700));
         Assert.Equal(["mute", "light_voice", "mute", "light_voice", "mute"], Siren());
 
         // No more flashing
@@ -272,8 +457,8 @@ public class AlarmAppTest : TestBase
         // Act
         alarmStateChanges.OnNext("Disarmed");
 
-        // Assert - the second beep starts after 200 + 100 ms
-        Advance(TimeSpan.FromMilliseconds(299));
+        // Assert - the second beep starts after 300 + 100 ms
+        Advance(TimeSpan.FromMilliseconds(399));
         Assert.Equal(1, Siren().Count(s => s == "light_voice"));
         Advance(TimeSpan.FromMilliseconds(1));
         Assert.Equal(2, Siren().Count(s => s == "light_voice"));

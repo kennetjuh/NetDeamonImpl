@@ -40,23 +40,23 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddTransient<IScheduler>(s => s.GetRequiredService<TestScheduler>());
         _serviceCollection.AddKeyedTransient<IScheduler>(SharedScheduler.Key, (s, _) => s.GetRequiredService<TestScheduler>());
 
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NotifyApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NotifyApp>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NotifyHandlerApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NotifyHandlerApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HousePictureApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HousePictureApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NotificationActionsApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NotificationActionsApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<TestApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<TestApp>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<TimerApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<TimerApp>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<TadoApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<TadoApp>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HouseApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HouseApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<SleepTimerApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<SleepTimerApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HeatingModeApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HeatingModeApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HouseStateApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HouseStateApp>>>().Object);
 
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<AwayHeatingApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<AwayHeatingApp>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HolidayApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HolidayApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<HeatingQuestionsApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<HeatingQuestionsApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<PresenceSimulationApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<PresenceSimulationApp>>>().Object);
         // Every random time is exactly in the middle of its range
         _serviceCollection.AddSingleton<Random>(new MiddleRandom());
 
@@ -115,14 +115,16 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<RadioApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<RadioApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<ScootmobielApp>>());
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<CardSettingsApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<ScootmobielApp>>>().Object);
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<CardSettingsApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<AlarmApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<AlarmApp>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<IAlarmImageCreator>(MockBehavior.Strict));
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<IAlarmImageCreator>>().Object);
 
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<WasteApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<WasteApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<WasteReminderApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<WasteReminderApp>>>().Object);
         _serviceCollection.AddSingleton<WasteCalendarFake>();
         _serviceCollection.AddTransient<IWasteCalendar>(s => s.GetRequiredService<WasteCalendarFake>());
 
@@ -130,10 +132,28 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<PrinterApp>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<VacuumApp>>>().Object);
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<PrinterApp>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<Camera>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<Camera>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<CameraActionsApp>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<CameraActionsApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<FrigateReviewApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<FrigateReviewApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<KidsBedReminderApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<KidsBedReminderApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<SpeakerVolumeApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<SpeakerVolumeApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<MotionSensorResetApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<MotionSensorResetApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<DiscoApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<DiscoApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Woonkamer>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Woonkamer>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Veranda>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Veranda>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Washal>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Washal>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.SlaapkamerDamon>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.SlaapkamerDamon>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<DoorbellApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<DoorbellApp>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<CameraControlApp>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<CameraControlApp>>>().Object);
 
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Badkamer>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Badkamer>>>().Object);
@@ -141,8 +161,8 @@ public class TestContext : IServiceProvider
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Eetkamer>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Garage>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Garage>>>().Object);
-        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Halboven>>());
-        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Halboven>>>().Object);
+        _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.HalBoven>>());
+        _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.HalBoven>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Inkom>>());
         _serviceCollection.AddTransient(s => s.GetRequiredService<Mock<ILogger<NetDaemonImpl.apps.Areas.Inkom>>>().Object);
         _serviceCollection.AddSingleton(_ => new Mock<ILogger<NetDaemonImpl.apps.Areas.Kelder>>());

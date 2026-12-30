@@ -11,7 +11,7 @@ using Xunit;
 namespace NetDaemonTest.Apps;
 
 /// <summary>Tuesday 13 January 2026 is a collection day.</summary>
-public class WasteAppTest : TestBase
+public class WasteReminderAppTest : TestBase
 {
     private static readonly DateOnly Tuesday = new(2026, 1, 13);
 
@@ -51,7 +51,7 @@ public class WasteAppTest : TestBase
                 Assert.Equal(Settings.Waste.AlreadyAtTheStreet.EntityId, target!.EntityIds!.Single());
                 SetDone(service == "turn_on");
             });
-        Context.GetApp<WasteApp>();
+        Context.GetApp<WasteReminderApp>();
         Waste.Set(days);
     }
 

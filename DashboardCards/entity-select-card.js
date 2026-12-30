@@ -18,7 +18,7 @@
  * Tap the entity for its details. A flame shows that a thermostat is heating.
  */
 const STYLE = `
-  .row { display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 12px 0 10px; }
+  .row { display: flex; align-items: center; gap: 8px; height: calc(54px * var(--card-scale, 1)); padding: 0 12px 0 10px; }
   .row[hidden] { display: none; }
   .row + .row { border-top: 1px solid var(--divider-color); }
   button {

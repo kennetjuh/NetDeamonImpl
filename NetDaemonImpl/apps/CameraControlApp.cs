@@ -12,14 +12,14 @@ namespace NetDaemonImpl.apps;
 /// Every 15 minutes the app also puts the day/night position of each camera again, because a lens filter can get stuck at a switch.
 /// </summary>
 [NetDaemonApp]
-public class CameraActionsApp : MyNetDaemonBaseApp
+public class CameraControlApp : MyNetDaemonBaseApp
 {
     public const string Idle = "Idle";
     public const string Running = "Running";
     public const string Success = "Success";
     public const string Failed = "Failed";
 
-    public CameraActionsApp(IHaContext haContext, IScheduler scheduler, ILogger<CameraActionsApp> logger, ISettingsProvider settingsProvider,
+    public CameraControlApp(IHaContext haContext, IScheduler scheduler, ILogger<CameraControlApp> logger, ISettingsProvider settingsProvider,
         IThinginoClient thinginoClient)
         : base(haContext, scheduler, logger, settingsProvider)
     {

@@ -35,6 +35,12 @@ const create = (tag, className, ...children) => {
   return el;
 };
 
+/** A setting of the dashboard Card settings, or the default while it does not exist. */
+const setting = (hass, id, fallback) => {
+  const value = hass?.states[id]?.state;
+  if (value === undefined || value === "unavailable" || value === "unknown") return fallback;
+  return typeof fallback === "number" ? Number(value) : typeof fallback === "boolean" ? value === "on" : value;
+};
 class ToolsCard extends HTMLElement {
   setConfig(config) {
     if (!Array.isArray(config.tools) || config.tools.some((tool) => !tool.hours)) throw new Error("tools with hours are required");
@@ -52,19 +58,21 @@ class ToolsCard extends HTMLElement {
       })));
       return { ...tool, part, el, text: { hours, swaps } };
     });
-    this.shadowRoot.replaceChildren(create("style", "", STYLE), create("ha-card", "",
-      create("div", "bar", ...this._tools.map(({ part }) => part)), create("div", "grid", ...this._tools.map(({ el }) => el))));
+    this._bar = create("div", "bar", ...this._tools.map(({ part }) => part));
+    this.shadowRoot.replaceChildren(create("style", "", STYLE), create("ha-card", "", this._bar, create("div", "grid", ...this._tools.map(({ el }) => el))));
     if (this._hass) this.hass = this._hass;
   }
 
   set hass(hass) {
     this._hass = hass;
+    if (this._bar) this._bar.style.display = setting(hass, "input_boolean.card_tools_bar", true) ? "" : "none";
+    const showSwaps = setting(hass, "input_boolean.card_tools_swaps", true);
     for (const { hours, swaps, part, text } of this._tools ?? []) {
       const minutes = Math.round(parseFloat(hass.states[hours]?.state) * 60);
       const count = hass.states[swaps]?.attributes.swaps;
       part.style.flexGrow = minutes || 0;
       text.hours.textContent = Number.isFinite(minutes) ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : "–";
-      text.swaps.textContent = count == null ? "" : `${count} swaps`;
+      text.swaps.textContent = count == null || !showSwaps ? "" : `${count} swaps`;
     }
   }
 

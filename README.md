@@ -5,7 +5,7 @@ My home automation, written in C# with [NetDaemon](https://netdaemon.xyz) on top
 
 ## Highlights
 - **Code-first settings**: a typed field in `Settings.cs` becomes a Home Assistant helper with a range and a default value. Changes in Home Assistant apply live, without a deploy.
-- **Own dashboard cards**: small web components without a build step, made for a phone. See [Dashboards](#dashboards).
+- **Own dashboard cards**: small web components without a build step, made for a phone. Their look and content are settings too, with a reset per page. See [Dashboards](#dashboards).
 - **One-command sync**: `dotnet run --project Generate` runs `nd-codegen`, generates the button classes, and syncs the helpers and labels of the settings.
 - **Typed buttons**: `ButtonAreas.Woonkamer.Bank` is generated from the area and device registries. A removed or renamed button is a compile error.
 - **House state as a picture**: SkiaSharp renders mode, temperatures, heating schedule, waste collection days and device health into one self-replacing phone notification.
@@ -26,11 +26,11 @@ The cards are in [DashboardCards](DashboardCards), with the options at the top o
 | `buttons-card` `entity-select-card` `house-status-card` `radio-card` | `rooms-card` | `vacuum-card` `values-card` |
 
 ### Settings and sensors
-| Settings | Sensors and dropdowns |
-|:---:|:---:|
-| <img src="docs/cards/settings.png" width="260" alt="Settings in compact cards"> | <img src="docs/cards/sensors.png" width="260" alt="Groups of sensors and a row with two dropdowns"> |
-| More than 100 settings on four pages. The control follows from the entity: a button, number, time or dropdown. | One row per group. A sensor lights up and shows its state only while it is on. |
-| `settings-card` | `sensors-card` `selects-card` |
+| Settings | Card settings | Sensors and dropdowns |
+|:---:|:---:|:---:|
+| <img src="docs/cards/settings.png" width="260" alt="Settings in compact cards, with a table and test buttons"> | <img src="docs/cards/card-settings.png" width="260" alt="Settings for how the cards themselves look, with samples of filament"> | <img src="docs/cards/sensors.png" width="260" alt="Groups of sensors and a row with two dropdowns"> |
+| More than 170 settings. The control follows from the entity: a button, number, time or dropdown. Equal rows become a table. | How the cards themselves look and what they show: colour, height, limits and filament. A change shows at once, also in the samples at the top. | One row per group. A sensor lights up and shows its state only while it is on. |
+| `settings-card` | `settings-card` `bambuddy-look-card` | `sensors-card` `selects-card` |
 
 ### 3D printer
 The `bambuddy` cards work with [Bambuddy](https://github.com/maziggy/bambuddy) and need `rest_command.bambuddy_*` in Home Assistant.
@@ -38,10 +38,10 @@ The `bambuddy` cards work with [Bambuddy](https://github.com/maziggy/bambuddy) a
 | Next prints and tools | Print queue | Filament |
 |:---:|:---:|:---:|
 | <img src="docs/cards/printer.png" width="260" alt="First waiting print and the hours per tool"> | <img src="docs/cards/queue.png" width="260" alt="Print queue with pictures and filament slots"> | <img src="docs/cards/spools.png" width="260" alt="Filament spools per brand and material"> |
-| Start or cancel the next print, and see the hours and swaps per tool. | The current print, the queue with its order and the filament slot per colour, and the last prints with their timelapse. | All spools per brand and material, what is left, and which slot they are in. |
+| Start or cancel the next print, and see the hours and swaps per tool. | The current print, the queue with its order and the filament slot per colour, and the last prints with their timelapse. | All spools per brand and material, what is left, and which slot they are in. Dual colour, gradient, silk, clear and other types look like the real filament. The used part is darker, and a corner marks an extra spool. |
 | `bambuddy-queue-card` `tools-card` | `bambuddy-queue-manager-card` | `bambuddy-spools-card` |
 
-Also in the folder: `bambuddy-swatches-card` prints colour swatches of the loaded filament, and two scripts add drying presets and a faster spool choice to the printer card of the BamBuddy integration.
+Also in the folder: `bambuddy-swatches-card` prints colour swatches of the loaded filament, two scripts add drying presets and a faster spool choice to the printer card of the BamBuddy integration, and `card-look` passes the look from the card settings on to all cards.
 
 ### Minecraft
 <img src="docs/cards/minecraft.png" width="260" alt="Minecraft server with buttons, load and the last view of each player">

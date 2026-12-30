@@ -7,12 +7,12 @@ using NetDaemonInterface.Observable;
 namespace NetDaemonImpl.apps
 {
     [NetDaemonApp]
-    public class HouseApp : MyNetDaemonBaseApp
+    public class HouseStateApp : MyNetDaemonBaseApp
     {
         private readonly ILightControl lightControl;
         private readonly SwitchEntity[] christmasPlugs;
 
-        public HouseApp(IHaContext haContext, IScheduler scheduler, ILogger<HouseApp> logger,
+        public HouseStateApp(IHaContext haContext, IScheduler scheduler, ILogger<HouseStateApp> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IDayNightEvents dayNightEvents, IHouseStateEvents houseStateEvents)
             : base(haContext, scheduler, logger, settingsProvider)
         {
@@ -27,7 +27,7 @@ namespace NetDaemonImpl.apps
                     if (state == HouseStateEnum.Holiday)
                     {
                         // Leaving for a longer time: also arm the alarm and set the heating to away.
-                        // Published, so AlarmApp and AwayHeatingApp get it too; this app handles it like a button.
+                        // Published, so AlarmApp and HeatingQuestionsApp get it too; this app handles it like a button.
                         houseStateEvents.Publish(new HouseStateEvent(state, button, ArmAlarm: true));
                     }
                     else

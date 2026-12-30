@@ -22,10 +22,10 @@ public class PrinterApp : MyNetDaemonBaseApp
     private static readonly TimeSpan SameErrorAgain = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Known and harmless, they come back at almost every print: the filament buffer of AMS A is not connected yet
-    /// (remove this one when it is), and the USB drive is slow.
+    /// Known and harmless, they come back at almost every print: the filament buffer of AMS A, AMS HT A or AMS HT B is not
+    /// connected yet (remove these when it is), and the USB drive is slow.
     /// </summary>
-    private static readonly HashSet<string> IgnoredErrors = ["0700_4000_0002_0001", "0500_0300_0002_0056"];
+    private static readonly HashSet<string> IgnoredErrors = ["0700_4000_0002_0001", "1800_4000_0002_0001", "1801_4000_0002_0001", "0500_0300_0002_0056"];
 
     private static readonly Dictionary<string, string> PauseReasons = new()
     {

@@ -5,16 +5,16 @@ using System.Collections.Generic;
 
 namespace NetDaemonImpl.apps;
 
+/// <summary>The house state notification on the phone of Ken, with the picture: a new one at every change of the house, day or night, alarm or heating.</summary>
 [NetDaemonApp]
-public class NotifyApp : MyNetDaemonBaseApp
+public class HousePictureApp : MyNetDaemonBaseApp
 {
     private readonly INotify notify;
     private readonly IHouseNotificationImageCreator image;
     private readonly IWasteCalendar wasteCalendar;
     private static readonly List<NotifyActionEnum> HouseStateActions = [NotifyActionEnum.RefreshHouseState, NotifyActionEnum.UriDashboard];
-    private IDisposable? beddenAlarmKidsSchedule;
 
-    public NotifyApp(IHaContext haContext, IScheduler scheduler, ILogger<NotifyApp> logger,
+    public HousePictureApp(IHaContext haContext, IScheduler scheduler, ILogger<HousePictureApp> logger,
         INotify notify, IHouseNotificationImageCreator houseNotificationImageCreator, ISettingsProvider settingsProvider, IWasteCalendar wasteCalendar)
         : base(haContext, scheduler, logger, settingsProvider)
     {
@@ -35,7 +35,7 @@ public class NotifyApp : MyNetDaemonBaseApp
         var thermostat = _entities.Climate.TadoSmartThermostatRu3248113920;
         image.Value(ImageSide.Left, Resource.TempIndoor, () => Degrees(thermostat.Attributes?.CurrentTemperature));
         image.Value(ImageSide.Left, Resource.TempSetpoint, () => Degrees(thermostat.Attributes?.Temperature),
-            () => TadoApp.Temperatures.ContainsKey(Schedule) ? "Vast" : TadoApp.DisplayName(Schedule), live: true);
+            () => HeatingModeApp.Temperatures.ContainsKey(Schedule) ? "Vast" : HeatingModeApp.DisplayName(Schedule), live: true);
         // Tado keeps reporting the next switch point during away and a fixed temperature, but it does not happen then
         image.Value(ImageSide.Left, Resource.TempNext, () => OnSchedule ? Degrees(_entities.Sensor.KeukenNextScheduleTemperature.State) : null,
             () => OnSchedule ? HouseFacts.ScheduleTime(_entities.Sensor.KeukenNextScheduleChange.State, _scheduler.Now) : "Geen schema");
@@ -70,11 +70,9 @@ public class NotifyApp : MyNetDaemonBaseApp
             }
         });
 
-        SubscribeToSetting(Settings.KidsBedReminder.Time, SetBeddenAlarmKidsSchedule, runNow: true);
-
         SubscribeToSetting(Settings.Heating.Mode, name =>
         {
-            SendHouseState($"Verwarming: {TadoApp.DisplayName(name)}");
+            SendHouseState($"Verwarming: {HeatingModeApp.DisplayName(name)}");
         });
 
         _entities.InputText.Housestate.StateChanges()
@@ -132,33 +130,7 @@ public class NotifyApp : MyNetDaemonBaseApp
 
     private string Schedule => _settingsProvider.Get(Settings.Heating.Mode);
 
-    private bool OnSchedule => TadoApp.TadoTypes.ContainsKey(Schedule);
+    private bool OnSchedule => HeatingModeApp.TadoTypes.ContainsKey(Schedule);
 
     private static string? Degrees(double? value) => value is { } v ? $"{v:F1}°" : null;
-
-    private void SetBeddenAlarmKidsSchedule(TimeOnly time)
-    {
-        _logger.LogInformation("SetBeddenAlarmKidsSchedule {Time}", time);
-        beddenAlarmKidsSchedule?.Dispose();
-        beddenAlarmKidsSchedule = _scheduler.RunDaily(time.ToTimeSpan(), () =>
-        {
-            // Nobody is home during Holiday
-            if (Helper.GetHouseState(_entities) == HouseStateEnum.Holiday)
-            {
-                return;
-            }
-            if (_settingsProvider.Get(Settings.KidsBedReminder.PhonesOfTheKids))
-            {
-                notify.NotifyGsmKids("Bedtijd", "Jullie mogen je bed aanzetten.", NotifyPriorityEnum.high);
-            }
-            if (_settingsProvider.Get(Settings.KidsBedReminder.PhoneOfKen))
-            {
-                notify.NotifyGsmKen("Bedtijd", "Damon en Caitlyn mogen hun bed aanzetten.", NotifyPriorityEnum.high);
-            }
-            if (_settingsProvider.Get(Settings.KidsBedReminder.SpokenInTheHouse))
-            {
-                notify.NotifyHouse("Damon en Caitlyn, jullie mogen je bed aanzetten.");
-            }
-        });
-    }
 }

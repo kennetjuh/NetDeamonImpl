@@ -14,7 +14,7 @@
  *       - { entity: switch.bed, name: Bed, icon: mdi:bed, separate: true }
  *     timer: timer.bed
  *     timer_name: Bedtimer       # optional, shown while the timer does not run
- *     minutes: [10, 15, 20, 30]  # optional
+ *     minutes: [10, 15, 20, 30]  # optional, default the settings Bedtimer
  *
  * Lights and switches toggle with a tap, a long press opens the details. A cover gets up, stop and down.
  * Other entities (sensors) show their state. The room switch is on while something is on, and does not touch covers.
@@ -34,15 +34,15 @@ const STYLE = `
   button:disabled { opacity: 0.4; cursor: default; }
   .chip {
     display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box;
-    height: 34px; padding: 0 10px 0 7px; border-radius: 8px; font-size: 13px; white-space: nowrap;
+    height: calc(34px * var(--card-scale, 1)); padding: 0 10px 0 7px; border-radius: 8px; font-size: 13px; white-space: nowrap;
     background: rgba(127, 127, 127, 0.18);
   }
-  .chip.on { background: rgba(255, 193, 7, 0.22); }
+  .chip.on { background: var(--card-on-fill, rgba(255, 193, 7, 0.22)); }
   .chip.state { background: none; padding: 0 4px; color: var(--secondary-text-color); }
   .chip.small { padding: 0; width: 34px; }
   .cover { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
   ha-state-icon, ha-icon { --mdc-icon-size: 20px; color: var(--state-icon-color); }
-  .on ha-state-icon { color: var(--on-color, #ffc107); }
+  .on ha-state-icon { color: var(--on-color, var(--card-on-color, #ffc107)); }
   .switch {
     position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; box-sizing: border-box;
     background: rgba(127, 127, 127, 0.3); transition: background 0.15s;
@@ -59,9 +59,15 @@ const STYLE = `
   .timer .chip { padding: 0; flex: 0 1 42px; min-width: 28px; }
 `;
 
-const HOLD_MS = 500;
+/** A setting of the dashboard Card settings, or the default while it does not exist. */
+const setting = (hass, id, fallback) => {
+  const value = hass?.states[id]?.state;
+  if (value === undefined || value === "unavailable" || value === "unknown") return fallback;
+  return typeof fallback === "number" ? Number(value) : typeof fallback === "boolean" ? value === "on" : value;
+};
 const TOGGLES = ["light", "switch", "input_boolean", "fan"];
-const DEFAULT_MINUTES = [10, 15, 20, 30];
+// Unless the card has minutes: the settings
+const MINUTES = [10, 15, 20, 30];
 
 const domain = (entity) => entity.split(".")[0];
 const element = (tag, className, ...children) => {
@@ -93,7 +99,7 @@ class RoomsCard extends HTMLElement {
     this._updates.push({ entities, update, shown: [] });
   }
 
-  _room({ name, entities = [], timer, timer_name: timerName = "Timer", minutes = DEFAULT_MINUTES }) {
+  _room({ name, entities = [], timer, timer_name: timerName = "Timer", minutes }) {
     const toggles = entities.filter((e) => !e.separate).map((e) => e.entity).filter((e) => TOGGLES.includes(domain(e)));
     const row = element("div", "room", element("span", "name", name));
     if (toggles.length) row.append(this._switch(name, toggles));
@@ -169,19 +175,24 @@ class RoomsCard extends HTMLElement {
     const text = element("span");
     const left = element("button", "left", icon("mdi:timer-outline"), text);
     left.addEventListener("click", () => this._action({ entity, tap_action: { action: "more-info" } }, "tap"));
-    const starts = minutes.map((m) => {
-      const el = element("button", "chip", String(m));
-      el.setAttribute("aria-label", `${m} minutes`);
-      el.addEventListener("click", () => this._call("timer", "start", entity, { duration: m * 60 }));
+    const helpers = minutes ? [] : MINUTES.map((_, i) => `input_number.card_bedtimer_${i + 1}`);
+    const times = () => minutes ?? MINUTES.map((time, i) => setting(this._hass, helpers[i], time));
+    const starts = (minutes ?? MINUTES).map((_, i) => {
+      const el = element("button", "chip");
+      el.addEventListener("click", () => this._call("timer", "start", entity, { duration: times()[i] * 60 }));
       return el;
     });
     const cancel = element("button", "chip", "✕");
     cancel.setAttribute("aria-label", "Cancel timer");
     cancel.addEventListener("click", () => this._call("timer", "cancel", entity));
 
-    this._watch([entity], ([state]) => {
+    this._watch([entity, ...helpers], ([state]) => {
       const missing = !state || state.state === "unavailable";
-      starts.forEach((el) => { el.disabled = missing; });
+      starts.forEach((el, i) => {
+        el.disabled = missing;
+        el.textContent = times()[i];
+        el.setAttribute("aria-label", `${times()[i]} minutes`);
+      });
       cancel.disabled = missing || state.state === "idle";
       this._ticks ??= new Map();
       this._ticks.set(entity, () => { text.textContent = this._remaining(state) ?? name; });
@@ -206,7 +217,7 @@ class RoomsCard extends HTMLElement {
     let held = false;
     el.addEventListener("pointerdown", () => {
       held = false;
-      timer = setTimeout(() => { held = true; this._action(config, "hold"); }, HOLD_MS);
+      timer = setTimeout(() => { held = true; this._action(config, "hold"); }, setting(this._hass, "input_number.card_long_press", 500));
     });
     for (const type of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(type, () => clearTimeout(timer));
     el.addEventListener("contextmenu", (e) => e.preventDefault());

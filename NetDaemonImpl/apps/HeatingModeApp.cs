@@ -21,7 +21,7 @@ namespace NetDaemonImpl.apps;
 /// Requests within a minute of each other give one fetch.
 /// </summary>
 [NetDaemonApp]
-public class TadoApp : MyNetDaemonBaseApp
+public class HeatingModeApp : MyNetDaemonBaseApp
 {
     /// <summary>Owner's name per tado schedule type (one_day = Mon-Sun, three_day = Mon-Fri, Sat, Sun, seven_day = each day).</summary>
     public static readonly IReadOnlyDictionary<string, string> TadoTypes = new Dictionary<string, string>
@@ -64,7 +64,7 @@ public class TadoApp : MyNetDaemonBaseApp
     /// <summary>Set while Away waits for the end of a temperature.</summary>
     private readonly SerialDisposable _awayAfterResume = new();
 
-    public TadoApp(IHaContext haContext, IScheduler scheduler, ILogger<TadoApp> logger, ISettingsProvider settingsProvider)
+    public HeatingModeApp(IHaContext haContext, IScheduler scheduler, ILogger<HeatingModeApp> logger, ISettingsProvider settingsProvider)
         : base(haContext, scheduler, logger, settingsProvider)
     {
         _tadoMode = _entities.Select.KeukenScheduleMode;

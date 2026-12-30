@@ -5,7 +5,7 @@
  * type: custom:values-card
  * title: Maintenance             # optional
  * columns: 2                     # optional, default 2; a shorter last row uses the whole width
- * low: { 15: var(--warning-color), 5: var(--error-color) }   # optional, colour of a number at or below each limit
+ * low: { 15: var(--warning-color), 5: var(--error-color) }   # optional, colour of a number at or below each limit; a limit can also be an input_number
  * items:
  *   - entity: sensor.filter
  *     name: Filter               # optional
@@ -29,7 +29,7 @@ const STYLE = `
   .grid { display: flex; flex-wrap: wrap; gap: 1px; background: var(--divider-color); }
   .item {
     display: flex; align-items: center; gap: 4px; box-sizing: border-box; flex: 1 0 calc(100% / var(--columns) - 1px);
-    min-width: 0; min-height: 48px; padding: 0 6px 0 12px; background: var(--card-background-color);
+    min-width: 0; min-height: calc(48px * var(--card-scale, 1)); padding: 0 6px 0 12px; background: var(--card-background-color);
   }
   .wide { flex-basis: 100%; }
   button { border: 0; padding: 0; font: inherit; color: var(--primary-text-color); background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -117,8 +117,9 @@ class ValuesCard extends HTMLElement {
   _color({ fine }, state) {
     if (missing(state) || state.state === "unknown") return undefined;
     if (fine) return state.state === String(fine.state) ? undefined : "var(--error-color)";
-    const limits = Object.keys(this._config.low ?? {}).map(Number).sort((a, b) => a - b);
-    return this._config.low?.[limits.find((limit) => parseFloat(state.state) <= limit)];
+    const limits = Object.entries(this._config.low ?? {})
+      .map(([limit, color]) => [Number(this._hass.states[limit]?.state ?? limit), color]).sort(([a], [b]) => a - b);
+    return limits.find(([limit]) => parseFloat(state.state) <= limit)?.[1];
   }
 
   /** Home Assistant itself carries out the action, including the confirmation. */

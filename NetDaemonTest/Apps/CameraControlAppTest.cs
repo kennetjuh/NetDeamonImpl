@@ -8,7 +8,7 @@ using Xunit;
 
 namespace NetDaemonTest.Apps;
 
-public class CameraActionsAppTest : TestBase
+public class CameraControlAppTest : TestBase
 {
     private const string Idle = "Idle";
     private const string Running = "Running";
@@ -49,7 +49,7 @@ public class CameraActionsAppTest : TestBase
         var reboot = Select(HaMock, $"{camera}_reboot");
         HaMock.TriggerStateChange(dayNight, Idle);
         HaMock.TriggerStateChange(reboot, Idle);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         // Act + Assert - each button only starts its own action, and gets its own result
         HaMock.TriggerStateChange(dayNight, Running);
@@ -71,7 +71,7 @@ public class CameraActionsAppTest : TestBase
         ThinginoClientMock.Setup(x => x.RebootAsync(It.IsAny<string>())).Returns(result.Task);
         var status = Entities.InputSelect.CameraTuinReboot;
         HaMock.TriggerStateChange(status, Failed);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         // Act
         HaMock.TriggerStateChange(status, Running);
@@ -89,7 +89,7 @@ public class CameraActionsAppTest : TestBase
         ThinginoClientMock.Setup(x => x.RebootAsync(It.IsAny<string>())).ThrowsAsync(new InvalidOperationException("error"));
         var status = Entities.InputSelect.CameraTuinReboot;
         HaMock.TriggerStateChange(status, Success);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         HaMock.TriggerStateChange(status, Running);
 
@@ -108,7 +108,7 @@ public class CameraActionsAppTest : TestBase
         ResetAllMocks();
         var status = Entities.InputSelect.CameraTuinReboot;
         if (from != null) HaMock.TriggerStateChange(status, from);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         HaMock.TriggerStateChange(status, to);
 
@@ -123,7 +123,7 @@ public class CameraActionsAppTest : TestBase
         var status = Entities.InputSelect.CameraTuinReboot;
         HaMock.TriggerStateChange(status, Running);
 
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         VerifyStatus(status, Failed, Times.Once());
         ThinginoClientMock.Verify(x => x.RebootAsync(It.IsAny<string>()), Times.Never);
@@ -135,7 +135,7 @@ public class CameraActionsAppTest : TestBase
         ResetAllMocks();
         var status = Entities.InputSelect.CameraTuinReboot;
         HaMock.TriggerStateChange(status, Idle);
-        Context.GetApp<CameraActionsApp>().Dispose();
+        Context.GetApp<CameraControlApp>().Dispose();
 
         HaMock.TriggerStateChange(status, Running);
 
@@ -152,7 +152,7 @@ public class CameraActionsAppTest : TestBase
         ThinginoClientMock.Setup(x => x.RebootAsync(It.IsAny<string>())).Returns(result.Task);
         var status = Entities.InputSelect.CameraTuinReboot;
         HaMock.TriggerStateChange(status, Idle);
-        var app = Context.GetApp<CameraActionsApp>();
+        var app = Context.GetApp<CameraControlApp>();
         HaMock.TriggerStateChange(status, Running);
 
         // Act
@@ -173,7 +173,7 @@ public class CameraActionsAppTest : TestBase
             .Throws(new InvalidOperationException("connection lost"));
         var status = Entities.InputSelect.CameraTuinReboot;
         HaMock.TriggerStateChange(status, Idle);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         // Act - must not throw
         HaMock.TriggerStateChange(status, Running);
@@ -202,7 +202,7 @@ public class CameraActionsAppTest : TestBase
     {
         // Arrange - the scheduler starts at 12:00
         ArrangeRefresh(Idle, () => Task.FromResult(true));
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         // Act + Assert
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(14).Ticks);
@@ -224,7 +224,7 @@ public class CameraActionsAppTest : TestBase
     public void Refresh_ShowsOnlyAChange(string before, bool result, string? expected)
     {
         var status = ArrangeRefresh(before, () => Task.FromResult(result));
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(16).Ticks);
 
@@ -236,7 +236,7 @@ public class CameraActionsAppTest : TestBase
     public void Refresh_Throws_FailedAndTheOthersContinue()
     {
         var status = ArrangeRefresh(Idle, () => throw new InvalidOperationException("error"));
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
 
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(16).Ticks);
 
@@ -256,7 +256,7 @@ public class CameraActionsAppTest : TestBase
         ThinginoClientMock.Setup(x => x.RebootAsync(It.IsAny<string>())).Returns(pending.Task);
         var pressed = Select(HaMock, $"tuin_{button}");
         HaMock.TriggerStateChange(pressed, Idle);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
         HaMock.TriggerStateChange(pressed, Running);
 
         // Act
@@ -281,7 +281,7 @@ public class CameraActionsAppTest : TestBase
         ThinginoClientMock.Setup(x => x.RebootAsync(It.IsAny<string>())).Returns(pending.Task);
         var pressed = Select(HaMock, $"tuin_{button}");
         HaMock.TriggerStateChange(pressed, Idle);
-        using var app = Context.GetApp<CameraActionsApp>();
+        using var app = Context.GetApp<CameraControlApp>();
         Scheduler.AdvanceBy(TimeSpan.FromMinutes(16).Ticks);
 
         // Act

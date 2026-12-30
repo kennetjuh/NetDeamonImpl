@@ -6,12 +6,12 @@ using NetDaemonInterface.Observable;
 namespace NetDaemonImpl.apps.Areas;
 
 [NetDaemonApp]
-public class Halboven : AreaBase
+public class HalBoven : AreaBase
 {
     private readonly LightEntity light;
     private readonly LightEntity light1;
 
-    public Halboven(IHaContext haContext, IScheduler scheduler, ILogger<Halboven> logger,
+    public HalBoven(IHaContext haContext, IScheduler scheduler, ILogger<HalBoven> logger,
         ISettingsProvider settingsProvider, IButtonEvents deconzButtonEvents, IDelayProvider delayProvider, ILightControl lightControl, IHouseStateEvents houseStateEvents)
         : base(haContext, scheduler, logger, settingsProvider, delayProvider, lightControl, deconzButtonEvents, houseStateEvents)
     {

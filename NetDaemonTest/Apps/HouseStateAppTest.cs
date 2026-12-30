@@ -12,7 +12,7 @@ using Xunit;
 
 namespace NetDaemonTest.Apps;
 
-public class HouseAppTest : TestBase
+public class HouseStateAppTest : TestBase
 {
     private readonly Subject<DayNightEvent> dayNightSubject = new();
     private readonly Subject<HouseStateEvent> houseStateSubject = new();
@@ -89,7 +89,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_Constructor_DefaultDay_VerifyCalls()
+    public void HouseStateApp_Constructor_DefaultDay_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -99,14 +99,14 @@ public class HouseAppTest : TestBase
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
         // Act
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Assert
         VerifyAllMocks();
     }
 
     [Fact]
-    public void HouseApp_Constructor_Night_VerifyCalls()
+    public void HouseStateApp_Constructor_Night_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -117,14 +117,14 @@ public class HouseAppTest : TestBase
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 1)).Returns(false);
 
         // Act
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Assert
         VerifyAllMocks();
     }
 
     [Fact]
-    public void HouseApp_DayNightEvent_Day_VerifyCalls()
+    public void HouseStateApp_DayNightEvent_Day_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -132,7 +132,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Also set up for the event trigger (brightness 1 for Night, then 0 for Day)
         LightControlMock.Setup(x => x.SetLight(
@@ -146,7 +146,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_DayNightEvent_Night_VerifyCalls()
+    public void HouseStateApp_DayNightEvent_Night_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -155,7 +155,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Set up for Night event → SetLight(WandlampVoordeur, 1)
         LightControlMock.Setup(x => x.SetLight(
@@ -169,7 +169,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_Away_VerifyCalls()
+    public void HouseStateApp_HouseState_Away_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -177,7 +177,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         SetupSetHouseState(HouseStateEnum.Away);
         SetupAwayAction();
@@ -192,7 +192,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_Home_VerifyCalls()
+    public void HouseStateApp_HouseState_Home_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -200,7 +200,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Home calls AwayAction (SetLight 0) + Home-specific lights + TurnOn/TurnOff switches
         SetupHome();
@@ -223,14 +223,14 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_HomeFromInkom_FirstPress_InkomLightOn()
+    public void HouseStateApp_HouseState_HomeFromInkom_FirstPress_InkomLightOn()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
         SetupHome();
 
         // Act - previous press of the inkom button was long ago
@@ -243,14 +243,14 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_HomeFromInkom_SecondPressWithin2Seconds_InkomLightOff()
+    public void HouseStateApp_HouseState_HomeFromInkom_SecondPressWithin2Seconds_InkomLightOff()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
         SetupHome();
 
         // Act - pressed again within 2 seconds
@@ -263,7 +263,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_Sleeping_VerifyCalls()
+    public void HouseStateApp_HouseState_Sleeping_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -271,7 +271,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         SetupSetHouseState(HouseStateEnum.Sleeping);
         SetupAwayAction();
@@ -289,7 +289,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HouseState_Holiday_VerifyCalls()
+    public void HouseStateApp_HouseState_Holiday_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -297,7 +297,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         SetupSetHouseState(HouseStateEnum.Holiday);
         SetupAwayAction();
@@ -314,7 +314,7 @@ public class HouseAppTest : TestBase
     [Theory]
     [InlineData("Away", 1)]
     [InlineData("NotAState", 0)]
-    public void HouseApp_ChangeHouseStateService_SetsState(string state, int calls)
+    public void HouseStateApp_ChangeHouseStateService_SetsState(string state, int calls)
     {
         // Arrange
         ResetAllMocks();
@@ -322,7 +322,7 @@ public class HouseAppTest : TestBase
         LightControlMock.Setup(x => x.SetLight(
             It.Is<LightEntity>(l => l.EntityId == Entities.Light.WandlampVoordeur.EntityId), 0)).Returns(false);
 
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         SetupSetHouseState(HouseStateEnum.Away);
         SetupAwayAction();
@@ -343,14 +343,14 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_ChangeHouseStateService_Holiday_PublishedWithAlarm()
+    public void HouseStateApp_ChangeHouseStateService_Holiday_PublishedWithAlarm()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), 0)).Returns(false);
         HouseStateEventsMock.Setup(x => x.Publish(It.IsAny<HouseStateEvent>())).Callback<HouseStateEvent>(houseStateSubject.OnNext);
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
         SetupSetHouseState(HouseStateEnum.Holiday);
         SetupAwayAction();
 
@@ -376,7 +376,7 @@ public class HouseAppTest : TestBase
         SetupObservables();
         LightControlMock.Setup(x => x.SetLight(It.IsAny<LightEntity>(), It.IsAny<double?>())).Returns(false);
         HaMock.Setup(x => x.CallService("switch", It.IsAny<string>(), It.IsAny<ServiceTarget>(), null));
-        Context.GetApp<HouseApp>();
+        Context.GetApp<HouseStateApp>();
         LightControlMock.Invocations.Clear();
         HaMock.Invocations.Clear();
 
@@ -384,7 +384,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_BankButton_Single_RestOfTheHouseOff()
+    public void HouseStateApp_BankButton_Single_RestOfTheHouseOff()
     {
         // Act
         CreateHouseAppAndPress(new ButtonEvent(ButtonAreas.Woonkamer.Bank, ButtonEventType.Single, DateTime.MinValue));
@@ -413,7 +413,7 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_OtherPresses_NothingChanges()
+    public void HouseStateApp_OtherPresses_NothingChanges()
     {
         ButtonEvent[] presses =
         [
@@ -433,13 +433,13 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_Home_ChristmasPlugsOn()
+    public void HouseStateApp_Home_ChristmasPlugsOn()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
         SetupHome();
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Act
         houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
@@ -454,13 +454,13 @@ public class HouseAppTest : TestBase
     }
 
     [Fact]
-    public void HouseApp_HomeFromInkom_SecondPressAfterExactly2Seconds_InkomLightOff()
+    public void HouseStateApp_HomeFromInkom_SecondPressAfterExactly2Seconds_InkomLightOff()
     {
         // Arrange
         ResetAllMocks();
         SetupObservables();
         SetupHome();
-        var app = Context.GetApp<HouseApp>();
+        var app = Context.GetApp<HouseStateApp>();
 
         // Act
         houseStateSubject.OnNext(new HouseStateEvent(HouseStateEnum.Home,
@@ -479,7 +479,7 @@ public class HouseAppTest : TestBase
         HaMock.Setup(x => x.CallService("input_text", "set_value", It.IsAny<ServiceTarget>(), It.IsAny<object>()));
         HaMock.Setup(x => x.CallService("input_boolean", "turn_on", It.IsAny<ServiceTarget>(), null));
         HaMock.TriggerStateChange(Entities.InputText.Housestate, state.ToString());
-        Context.GetApp<HouseApp>();
+        Context.GetApp<HouseStateApp>();
     }
 
     private void Press(HouseStateEnum state) =>

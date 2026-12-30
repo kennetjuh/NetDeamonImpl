@@ -11,7 +11,7 @@ using Xunit;
 
 namespace NetDaemonTest.Areas;
 
-public class WasHalTest : TestBase
+public class WashalTest : TestBase
 {
     private readonly Subject<ButtonEvent> buttonSubject = new();
     private readonly Subject<HouseStateEvent> houseStateSubject = new();
@@ -24,7 +24,7 @@ public class WasHalTest : TestBase
     }
 
     [Fact]
-    public void WasHal_ButtonPressed_Single_VerifyCalls()
+    public void Washal_ButtonPressed_Single_VerifyCalls()
     {
         // Arrange
         ResetAllMocks();
@@ -32,7 +32,7 @@ public class WasHalTest : TestBase
         DelayProviderMock.Setup(x => x.ManualOffTimeout).Returns(TimeSpan.FromMinutes(5));
         LightControlMock.Setup(x => x.ButtonDefaultLuxBased(ButtonEventType.Single, It.Is<LightEntity>(l => l.EntityId == Entities.Light.Washal.EntityId), 10, 255)).Returns(true);
 
-        var app = Context.GetApp<WasHal>();
+        var app = Context.GetApp<Washal>();
 
         // Act
         buttonSubject.OnNext(new ButtonEvent(ButtonAreas.Washal.Washal, ButtonEventType.Single, DateTime.MinValue));
@@ -42,7 +42,7 @@ public class WasHalTest : TestBase
     }
 
     [Fact]
-    public void WasHal_MotionDetected_HomeNightIdle_LightOn()
+    public void Washal_MotionDetected_HomeNightIdle_LightOn()
     {
         // Arrange
         ResetAllMocks();
@@ -52,7 +52,7 @@ public class WasHalTest : TestBase
         HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight.EntityId, new EntityState() { State = "Night" });
         LightControlMock.Setup(x => x.SetLightRgb(It.Is<LightEntity>(l => l.EntityId == Entities.Light.Washal.EntityId), 0.2 * 255, It.IsAny<System.Collections.Generic.List<int>>())).Returns(true);
 
-        var app = Context.GetApp<WasHal>();
+        var app = Context.GetApp<Washal>();
 
         // Act
         HaMock.TriggerStateChange(Entities.BinarySensor.MotionInkom, "on");
@@ -62,7 +62,7 @@ public class WasHalTest : TestBase
     }
 
     [Fact]
-    public void WasHal_MotionCleared_MotionMode_StartsAfterTask()
+    public void Washal_MotionCleared_MotionMode_StartsAfterTask()
     {
         // Arrange
         ResetAllMocks();
@@ -73,7 +73,7 @@ public class WasHalTest : TestBase
         LightControlMock.Setup(x => x.SetLightRgb(It.Is<LightEntity>(l => l.EntityId == Entities.Light.Washal.EntityId), 0.2 * 255, It.IsAny<System.Collections.Generic.List<int>>())).Returns(true);
         DelayProviderMock.Setup(x => x.MotionClear).Returns(TimeSpan.FromMinutes(5));
 
-        var app = Context.GetApp<WasHal>();
+        var app = Context.GetApp<Washal>();
         HaMock.TriggerStateChange(Entities.BinarySensor.MotionInkom, "on");
 
         // Act
@@ -84,7 +84,7 @@ public class WasHalTest : TestBase
     }
 
     [Fact]
-    public void WasHal_MotionLightsTurnedOff_LightOffAtOnce()
+    public void Washal_MotionLightsTurnedOff_LightOffAtOnce()
     {
         // Arrange
         ResetAllMocks();
@@ -93,7 +93,7 @@ public class WasHalTest : TestBase
         LightControlMock.Setup(x => x.SetLight(It.Is<LightEntity>(l => l.EntityId == Entities.Light.Washal.EntityId), It.IsAny<double?>())).Returns(true);
         HaMock.TriggerStateChange(Entities.InputText.Housestate, "Home");
         HaMock.TriggerStateChange(Entities.InputSelect.DayOrNight, "Night");
-        Context.GetApp<WasHal>();
+        Context.GetApp<Washal>();
         HaMock.TriggerStateChange(Entities.BinarySensor.MotionInkom, "on");
 
         // Act

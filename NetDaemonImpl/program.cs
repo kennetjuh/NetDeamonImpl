@@ -21,7 +21,7 @@ using System.Reflection;
 
 try
 {
-    Console.WriteLine("Starting v4.148");
+    Console.WriteLine("Starting v4.154");
     await Host.CreateDefaultBuilder(args)
         .UseNetDaemonAppSettings()
         .UseNetDaemonDefaultLogging()

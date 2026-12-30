@@ -14,7 +14,7 @@ using Xunit;
 
 namespace NetDaemonTest.Apps;
 
-public class AwayHeatingAppTest : TestBase
+public class HeatingQuestionsAppTest : TestBase
 {
     private static readonly string[] AwayTexts = ["Afwezig", "17°", "18°"];
     private readonly Subject<HouseStateEvent> _houseStates = new();
@@ -42,7 +42,7 @@ public class AwayHeatingAppTest : TestBase
                 Assert.Equal("input_select.heating_mode", target!.EntityIds!.Single());
                 ChooseInDropdown((string)((InputSelectSelectOptionParameters)data!).Option!);
             });
-        Context.GetApp<AwayHeatingApp>();
+        Context.GetApp<HeatingQuestionsApp>();
     }
 
     private void ChooseInDropdown(string option)

@@ -11,7 +11,7 @@
  */
 const STYLE = `
   .line, .head, .item { display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px; }
-  .line { height: 54px; }
+  .line { height: calc(54px * var(--card-scale, 1)); }
   .head { height: 44px; font-weight: 500; }
   .item { min-height: 40px; }
   .block { padding-bottom: 6px; }
@@ -49,6 +49,12 @@ const button = (className, onClick, ...children) => {
   return el;
 };
 
+/** A setting of the dashboard Card settings, or the default while it does not exist. */
+const setting = (hass, id, fallback) => {
+  const value = hass?.states[id]?.state;
+  if (value === undefined || value === "unavailable" || value === "unknown") return fallback;
+  return typeof fallback === "number" ? Number(value) : typeof fallback === "boolean" ? value === "on" : value;
+};
 class HouseStatusCard extends HTMLElement {
   setConfig(config) {
     if (!config.todo || !config.updates) throw new Error("todo and updates are required");
@@ -125,26 +131,37 @@ class HouseStatusCard extends HTMLElement {
     const tasks = this._tasks ?? [];
     const updates = this._updates();
     const offline = this._offline();
-    const shown = JSON.stringify([count, tasks, updates.map((s) => [s.entity_id, s.state, s.attributes.latest_version]), offline]);
+    const part = (name) => all || setting(this._hass, `input_boolean.card_status_${name}`, true);
+    const [showTasks, showUpdates, showDevices] = ["tasks", "updates", "devices"].map(part);
+    const quiet = !all && setting(this._hass, "input_boolean.card_status_hide_when_fine", false);
+    const shown = JSON.stringify([showTasks, showUpdates, showDevices, quiet, count, tasks, updates.map((s) => [s.entity_id, s.state, s.attributes.latest_version]), offline]);
     if (shown === this._shown) return;
     this._shown = shown;
 
     const noTasks = count === "0";
-    const fine = [noTasks && "No tasks", (all || !updates.length) && "No updates", !offline.length && "All devices online"].filter(Boolean);
+    const fine = [showTasks && noTasks && "No tasks", showUpdates && (all || !updates.length) && "No updates", showDevices && !offline.length && "All devices online"].filter(Boolean);
     const parts = [];
-    if (fine.length) {
+    if (fine.length && !quiet) {
       const line = element("div", "line", icon("mdi:check-circle-outline"), element("span", "text", fine.join(" · ")));
-      if (noTasks) line.append(this._add());
+      if (showTasks && noTasks) line.append(this._add());
       parts.push(line);
     }
-    if (!noTasks) parts.push(this._block("House tasks", this._add(), tasks.map((task) => this._task(task))));
-    if (updates.length) parts.push(this._block("Updates", undefined, updates.map((s) => this._update(s))));
-    if (offline.length || all) {
+    if (showTasks && !noTasks) parts.push(this._block("House tasks", this._add(), tasks.map((task) => this._task(task))));
+    if (showUpdates && updates.length) parts.push(this._block("Updates", undefined, updates.map((s) => this._update(s))));
+    if (showDevices && (offline.length || all)) {
       const health = button("link", () => this._navigate("/config/zha/network-health"), "Network health");
       parts.push(this._block("Offline ZHA devices", health,
         offline.map((name) => element("div", "item", icon("mdi:lan-disconnect"), element("span", "text", name)))));
     }
     this._card.replaceChildren(...parts);
+    this._hide(!parts.length);
+  }
+
+  /** Home Assistant takes a hidden card off the page; the event tells it to look again. */
+  _hide(hidden) {
+    if (this.hidden === hidden) return;
+    this.hidden = hidden;
+    this.dispatchEvent(new CustomEvent("card-visibility-changed", { detail: { value: !hidden }, bubbles: true, composed: true }));
   }
 
   _block(title, side, items) {
